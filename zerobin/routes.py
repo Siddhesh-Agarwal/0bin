@@ -4,8 +4,6 @@
 
 import os
 
-from distutils.util import strtobool
-
 from urllib.parse import urlparse
 
 from datetime import datetime, timedelta
@@ -28,6 +26,7 @@ from zerobin.utils import (
     ensure_app_context,
     check_password,
     settings,
+    strtobool,
 )
 from zerobin.paste import Paste
 

@@ -9,8 +9,6 @@ import sys
 import re
 import os
 
-from distutils.util import strtobool
-
 import zerobin
 
 from zerobin.utils import (
@@ -18,6 +16,7 @@ from zerobin.utils import (
     SettingsValidationError,
     ensure_app_context,
     hash_password,
+    strtobool,
 )
 from zerobin.routes import get_app
 from zerobin.paste import Paste

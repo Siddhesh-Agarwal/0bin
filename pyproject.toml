@@ -1,6 +1,90 @@
 [build-system]
-requires = [
-  "setuptools >= 40.9.0",
-  "wheel",
-]
+requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "zerobin"
+dynamic = ["version"]
+description = "A client side encrypted pastebin"
+readme = "README.rst"
+license = { text = "WTFPL" }
+authors = [
+  { name = "Sam et Max", email = "lesametlemax@gmail.com" },
+]
+keywords = ["pastebin", "encryption"]
+requires-python = ">=3.11"
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Framework :: Bottle",
+  "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
+]
+dependencies = [
+  "bottle>=0.13.5",
+  "Beaker>=1.14.1",
+  "waitress>=3.0.2",
+  "platformdirs>=4.0",
+  "nh3>=0.3.8",
+  "filelock>=3.13",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "webtest>=3.0",
+  "doit>=0.37",
+  "twine>=7.0",
+  "build>=1.0",
+  "ruff>=0.6",
+  "pip-audit>=2.7",
+]
+
+[project.urls]
+Homepage = "https://github.com/Tygs/0bin"
+Source = "https://github.com/Tygs/0bin"
+
+[project.scripts]
+zerobin = "zerobin.cli:main"
+
+[tool.setuptools]
+include-package-data = true
+zip-safe = false
+
+[tool.setuptools.packages.find]
+include = ["zerobin*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "zerobin.__version__" }
+
+[tool.setuptools.package-data]
+zerobin = [
+  "VERSION",
+  "default_settings.py",
+  "views/*",
+  "static/css/*",
+  "static/img/*",
+  "static/js/*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = [
+  # Bottle's template engine is written for the historical 79-column style;
+  # edited templates are not Python, but keep the ignore list small.
+  "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]

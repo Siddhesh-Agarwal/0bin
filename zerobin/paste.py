@@ -1,14 +1,19 @@
 import os
 import hashlib
 import base64
-import lockfile
+import re
 import json
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
-import bleach
+import nh3
+
+from filelock import FileLock
 
 from zerobin.utils import settings
+
+
+PASTE_ID_RE = re.compile(r"^[A-Za-z0-9+_-]{4,64}$")
 
 
 class Paste(object):
@@ -37,8 +42,8 @@ class Paste(object):
 
         self.content = content
         self.expiration = self.get_expiration(expiration)
-        self.title = bleach.clean(title, strip=True)[:60]
-        self.btc_tip_address = bleach.clean(btc_tip_address, strip=True)[:50]
+        self.title = nh3.clean(title, tags=set())[:60]
+        self.btc_tip_address = nh3.clean(btc_tip_address, tags=set())[:50]
 
         if not uuid:
             # generate the uuid from the decoded content by hashing it
@@ -61,7 +66,9 @@ class Paste(object):
         """
 
         try:
-            return datetime.now() + timedelta(seconds=self.DURATIONS[expiration])
+            return datetime.now(timezone.utc) + timedelta(
+                seconds=self.DURATIONS[expiration]
+            )
         except KeyError:
             return expiration
 
@@ -76,8 +83,13 @@ class Paste(object):
     @classmethod
     def get_path(cls, uuid):
         """
-            Return the file path of a paste given uuid
+            Return the file path of a paste given uuid.
+
+            Reject anything that is not a plain paste id so a crafted id can
+            never walk outside the paste directory.
         """
+        if not isinstance(uuid, str) or not PASTE_ID_RE.match(uuid):
+            raise ValueError(f"Invalid paste id: {uuid!r}")
         return cls.build_path(uuid[:2], uuid[2:4], uuid)
 
     @property
@@ -95,6 +107,20 @@ class Paste(object):
         payload = (settings.SECRET_KEY + self.uuid).encode("ascii")
         return hashlib.sha256(payload).hexdigest()
 
+    @staticmethod
+    def parse_expiration(value):
+        """
+            Parse a stored expiration timestamp.
+
+            New pastes store an ISO 8601 value with a UTC offset. Pastes
+            written before the UTC migration store a naive value in the
+            server's local time, which is what we assume for those.
+        """
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is None:
+            parsed = parsed.astimezone()
+        return parsed
+
     @classmethod
     def load_from_file(cls, path):
         """
@@ -111,7 +137,7 @@ class Paste(object):
                 except (StopIteration, json.decoder.JSONDecodeError):
                     metadata = {}
                 if "burn_after_reading" not in expiration:
-                    expiration = datetime.strptime(expiration, "%Y-%m-%d %H:%M:%S.%f")
+                    expiration = cls.parse_expiration(expiration)
 
         except StopIteration:
             raise TypeError("File %s is malformed" % path)
@@ -143,7 +169,7 @@ class Paste(object):
         path = settings.PASTE_FILES_ROOT
         counter_file = os.path.join(path, "counter")
 
-        with lockfile.LockFile(counter_file):
+        with FileLock(counter_file + ".lock"):
             # Read the value from the counter
             try:
                 with open(counter_file, "r") as fcounter:
@@ -186,7 +212,7 @@ class Paste(object):
         # a quick period of time where you can redirect to the page without
         # deleting the paste
         if "burn_after_reading" == self.expiration:
-            expiration = self.expiration + "#%s" % datetime.now()  # TODO: use UTC dates
+            expiration = self.expiration + "#%s" % datetime.now(timezone.utc)  # TODO: use UTC dates
         else:
             expiration = str(self.expiration)
 
@@ -215,7 +241,6 @@ class Paste(object):
             count = int(open(counter_file).read(50))
         except (IOError, OSError):
             count = 0
-
         return "{0:,}".format(count)
 
     @property
@@ -226,7 +251,7 @@ class Paste(object):
             In 3 minutes, or in 3 days or the 23/01/2102
         """
         try:
-            expiration = self.expiration - datetime.now()
+            expiration = self.expiration - datetime.now(timezone.utc)
             # in_seconds doesn't exist in python 2.6
             expiration = expiration.days * 24 * 60 * 60 + expiration.seconds
 
@@ -265,6 +290,6 @@ class Paste(object):
     @property
     def has_expired(self):
         try:
-            return self.expiration < datetime.now()
+            return self.expiration < datetime.now(timezone.utc)
         except TypeError:
             return False

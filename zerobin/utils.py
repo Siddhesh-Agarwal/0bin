@@ -1,11 +1,12 @@
 import hashlib
 import secrets
+import os
 
 from pathlib import Path
 
 import bottle
 
-from appdirs import AppDirs
+from platformdirs import user_config_dir, user_data_dir
 
 import zerobin
 from zerobin import default_settings
@@ -16,6 +17,22 @@ from runpy import run_path
 
 class SettingsValidationError(Exception):
     pass
+
+
+def strtobool(value):
+    """Convert a human readable truth value to ``True``/``False``.
+
+    Drop-in replacement for the :func:`distutils.util.strtobool` helper that
+    was removed from the standard library in Python 3.12.
+    """
+    if isinstance(value, bool):
+        return value
+    normalized = str(value).strip().lower()
+    if normalized in ("y", "yes", "t", "true", "on", "1"):
+        return True
+    if normalized in ("n", "no", "f", "false", "off", "0"):
+        return False
+    raise ValueError(f"invalid truth value {value!r}")
 
 
 class SettingsContainer(object):
@@ -84,12 +101,20 @@ def ensure_app_context(data_dir=None, config_dir=None):
         This function is idempotent if nothing touch the files it created.
     """
 
-    app_dirs = AppDirs("0bin", "tygs")
+    app_dirs_name = "0bin"
+    app_dirs_author = "tygs"
 
-    settings.DATA_DIR = Path(data_dir or app_dirs.user_data_dir).expanduser()
+    data_dir = data_dir or os.environ.get("ZEROBIN_DATA_DIR")
+    config_dir = config_dir or os.environ.get("ZEROBIN_CONFIG_DIR")
+
+    settings.DATA_DIR = Path(
+        data_dir or user_data_dir(app_dirs_name, app_dirs_author)
+    ).expanduser()
     settings.DATA_DIR.mkdir(exist_ok=True, parents=True)
 
-    settings.CONFIG_DIR = Path(config_dir or app_dirs.user_config_dir).expanduser()
+    settings.CONFIG_DIR = Path(
+        config_dir or user_config_dir(app_dirs_name, app_dirs_author)
+    ).expanduser()
     settings.CONFIG_DIR.mkdir(exist_ok=True, parents=True)
 
     settings.STATIC_FILES_ROOT = zerobin.ROOT_DIR / "static"
