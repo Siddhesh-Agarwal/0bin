@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import secrets
 import os
 
@@ -140,9 +141,9 @@ def ensure_app_context(data_dir=None, config_dir=None):
     settings.SECRET_KEY = secret_key_file.read_text()
 
     admin_password_file = settings.CONFIG_DIR / "admin_password"
-    if not secret_key_file.is_file():
+    if not admin_password_file.is_file():
         admin_password_file.write_text(
-            "No password set. Use the set_admin_passord command. Don't write this file by hand."
+            "No password set. Use the set_admin_password command. Don't write this file by hand."
         )
     settings.ADMIN_PASSWORD_FILE = admin_password_file
 
@@ -170,7 +171,31 @@ def hash_password(password):
 
 def check_password(password):
     try:
-        return settings.ADMIN_PASSWORD_FILE.read_bytes() == hash_password(password)
+        return hmac.compare_digest(
+            settings.ADMIN_PASSWORD_FILE.read_bytes(), hash_password(password)
+        )
     except (FileNotFoundError, AttributeError):
         return False
+
+
+def get_csrf_token(session):
+    """Return the session CSRF token, creating and persisting it if needed."""
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+        save = getattr(session, "save", None)
+        if callable(save):
+            save()
+    return token
+
+
+def check_csrf(session, token):
+    """Constant-time check that ``token`` matches the token bound to ``session``."""
+    if not session or not token:
+        return False
+    expected = session.get("csrf_token")
+    if not expected:
+        return False
+    return hmac.compare_digest(str(expected), str(token))
 

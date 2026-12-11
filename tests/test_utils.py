@@ -1,0 +1,79 @@
+import pytest
+
+from zerobin import utils
+from zerobin.utils import (
+    check_csrf,
+    check_password,
+    ensure_app_context,
+    get_csrf_token,
+    hash_password,
+    settings,
+    strtobool,
+)
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["y", "yes", "t", "true", "on", "1", " TRUE ", True],
+)
+def test_strtobool_truthy(value):
+    assert strtobool(value) is True
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["n", "no", "f", "false", "off", "0", " FALSE ", False],
+)
+def test_strtobool_falsy(value):
+    assert strtobool(value) is False
+
+
+def test_strtobool_rejects_junk():
+    with pytest.raises(ValueError):
+        strtobool("maybe")
+
+
+def test_password_round_trip():
+    settings.ADMIN_PASSWORD_FILE.write_bytes(hash_password("s3cret"))
+
+    assert check_password("s3cret") is True
+    assert check_password("wrong") is False
+
+
+def test_ensure_app_context_creates_admin_password_placeholder():
+    # fresh_settings already ran ensure_app_context on a clean config dir.
+    assert (settings.CONFIG_DIR / "secret_key").is_file()
+    assert settings.ADMIN_PASSWORD_FILE.is_file()
+
+
+def test_ensure_app_context_is_idempotent_for_secret_key():
+    first = settings.SECRET_KEY
+    ensure_app_context(data_dir=settings.DATA_DIR, config_dir=settings.CONFIG_DIR)
+
+    assert settings.SECRET_KEY == first
+
+
+def test_csrf_helpers_round_trip():
+    session = {}
+
+    token = get_csrf_token(session)
+
+    assert token
+    assert get_csrf_token(session) == token
+    assert check_csrf(session, token) is True
+    assert check_csrf(session, "nope") is False
+    assert check_csrf({}, token) is False
+    assert check_csrf(session, None) is False
+
+
+class _DictSession(dict):
+    def save(self):
+        self.saved = True
+
+
+def test_csrf_token_saves_beaker_session():
+    session = _DictSession()
+
+    get_csrf_token(session)
+
+    assert session.saved is True
