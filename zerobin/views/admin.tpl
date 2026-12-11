@@ -1,5 +1,6 @@
 
 <form action="./logout/" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="float-right logout">
       <button type="submit" class="btn btn-secondary">
         <svg width="1em" height="1em" viewBox="0 0 16 16" class="bi bi-power" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
@@ -32,6 +33,7 @@
 
 <form action="." method="post">
 
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label>Paste to delete:</label>
   <div class="input-group">
     <input name="paste" type="text" class="form-control" placeholder="Paste URL or ID here">

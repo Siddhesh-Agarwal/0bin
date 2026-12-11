@@ -6,11 +6,12 @@ import os
 
 from urllib.parse import urlparse
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import bottle
 from bottle import (
     Bottle,
+    HTTPError,
     static_file,
     view,
     request,
@@ -24,7 +25,9 @@ from zerobin import __version__
 from zerobin.utils import (
     SettingsValidationError,
     ensure_app_context,
+    check_csrf,
     check_password,
+    get_csrf_token,
     settings,
     strtobool,
 )
@@ -38,7 +41,7 @@ GLOBAL_CONTEXT = {
     "settings": settings,
     "VERSION": __version__,
     "pastes_count": Paste.get_pastes_count(),
-    "refresh_counter": datetime.now(),
+    "refresh_counter": datetime.now(timezone.utc),
 }
 
 
@@ -60,7 +63,7 @@ def faq():
 
 @app.route("/buy_bitcoin")
 @view("buy_bitcoin")
-def index():
+def buy_bitcoin():
     return GLOBAL_CONTEXT
 
 
@@ -72,48 +75,77 @@ def admin():
     if not session or not session.get("is_authenticated"):
         redirect(ADMIN_LOGIN_URL)
 
-    paste_id = request.forms.get("paste", "")
-    if paste_id:
-        try:
-            if "/paste/" in paste_id:
-                paste_id = urlparse(paste_id).path.split("/paste/")[-1]
-            paste = Paste.load(paste_id)
-            paste.delete()
-        except (TypeError, ValueError, FileNotFoundError):
+    if request.method == "POST":
+        if not check_csrf(session, request.forms.get("csrf_token")):
+            return HTTPResponse(status=403, body="Invalid CSRF token")
+
+        paste_id = request.forms.get("paste", "")
+        if paste_id:
+            try:
+                if "/paste/" in paste_id:
+                    paste_id = urlparse(paste_id).path.split("/paste/")[-1]
+                paste = Paste.load(paste_id)
+                paste.delete()
+            except (TypeError, ValueError, FileNotFoundError):
+                return {
+                    "status": "error",
+                    "message": f"Cannot find paste '{paste_id}'",
+                    "csrf_token": get_csrf_token(session),
+                    **GLOBAL_CONTEXT,
+                }
+
             return {
-                "status": "error",
-                "message": f"Cannot find paste '{paste_id}'",
+                "status": "ok",
+                "message": "Paste deleted",
+                "csrf_token": get_csrf_token(session),
                 **GLOBAL_CONTEXT,
             }
 
-        return {"status": "ok", "message": "Paste deleted", **GLOBAL_CONTEXT}
-
-    return {"status": "ok", "message": "", **GLOBAL_CONTEXT}
+    return {
+        "status": "ok",
+        "message": "",
+        "csrf_token": get_csrf_token(session),
+        **GLOBAL_CONTEXT,
+    }
 
 
 @app.get(ADMIN_LOGIN_URL)
 @app.post(ADMIN_LOGIN_URL)
 @view("login")
 def login():
+    session = request.environ.get("beaker.session")
 
-    password = request.forms.get("password")
-    if password:
-        if not check_password(password):
-            return {"status": "error", "message": "Wrong password", **GLOBAL_CONTEXT}
+    if request.method == "POST":
+        if not check_csrf(session, request.forms.get("csrf_token")):
+            return HTTPResponse(status=403, body="Invalid CSRF token")
 
-        session = request.environ.get("beaker.session")
-        session["is_authenticated"] = True
-        session.save()
+        password = request.forms.get("password")
+        if password:
+            if not check_password(password):
+                return {
+                    "status": "error",
+                    "message": "Wrong password",
+                    "csrf_token": get_csrf_token(session),
+                    **GLOBAL_CONTEXT,
+                }
 
-        redirect(settings.ADMIN_URL)
+            session["is_authenticated"] = True
+            session.save()
 
-    return {"status": "ok", **GLOBAL_CONTEXT}
+            redirect(settings.ADMIN_URL)
+
+    return {
+        "status": "ok",
+        "csrf_token": get_csrf_token(session),
+        **GLOBAL_CONTEXT,
+    }
 
 
 @app.post(settings.ADMIN_URL + "logout/")
-@view("logout")
 def logout():
     session = request.environ.get("beaker.session")
+    if not check_csrf(session, request.forms.get("csrf_token")):
+        return HTTPResponse(status=403, body="Invalid CSRF token")
     session["is_authenticated"] = False
     session.save()
     redirect("/")
@@ -146,7 +178,7 @@ def create_paste():
 
         paste.increment_counter()
 
-        now = datetime.now()
+        now = datetime.now(timezone.utc)
         timeout = GLOBAL_CONTEXT["refresh_counter"] + timedelta(
             seconds=settings.REFRESH_COUNTER
         )
@@ -157,11 +189,11 @@ def create_paste():
     return {"status": "ok", "paste": paste.uuid, "owner_key": paste.owner_key}
 
 
-@app.get("/paste/:paste_id")
+@app.get("/paste/<paste_id>")
 @view("paste")
 def display_paste(paste_id):
 
-    now = datetime.now()
+    now = datetime.now(timezone.utc)
     keep_alive = False
     try:
         paste = Paste.load(paste_id)
@@ -173,7 +205,7 @@ def display_paste(paste_id):
             # to the paste that happens during the paste creation
             try:
                 keep_alive = paste.expiration.split("#")[1]
-                keep_alive = datetime.strptime(keep_alive, "%Y-%m-%d %H:%M:%S.%f")
+                keep_alive = Paste.parse_expiration(keep_alive)
                 keep_alive = now < keep_alive + timedelta(seconds=10)
             except IndexError:
                 keep_alive = False
@@ -185,18 +217,18 @@ def display_paste(paste_id):
             raise ValueError()
 
     except (TypeError, ValueError):
-        return error404(ValueError)
+        raise HTTPError(404)
 
     return {"paste": paste, "keep_alive": keep_alive, **GLOBAL_CONTEXT}
 
 
-@app.delete("/paste/:paste_id")
+@app.delete("/paste/<paste_id>")
 def delete_paste(paste_id):
 
     try:
         paste = Paste.load(paste_id)
     except (TypeError, ValueError):
-        return error404(ValueError)
+        raise HTTPError(404)
 
     if paste.owner_key != request.forms.get("owner_key", None):
         return HTTPResponse(status=403, body="Wrong owner key")
@@ -238,7 +270,7 @@ def get_app(debug=None, config_dir="", data_dir=""):
     else:
         settings.DEBUG = debug
 
-    settings.DISPLAY_COUNTER = bool(
+    settings.DISPLAY_COUNTER = strtobool(
         os.environ.get("ZEROBIN_DISPLAY_COUNTER", settings.DISPLAY_COUNTER)
     )
     settings.REFRESH_COUNTER = int(
@@ -262,5 +294,8 @@ app = SessionMiddleware(
         "session.cookie_expires": 300,
         "session.data_dir": settings.SESSIONS_DIR,
         "session.auto": True,
+        "session.httponly": True,
+        "session.samesite": "Lax",
+        "session.secure": strtobool(os.environ.get("ZEROBIN_SECURE_COOKIES", "false")),
     },
 )

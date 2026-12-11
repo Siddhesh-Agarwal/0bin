@@ -11,6 +11,7 @@
     </div>
 
 		<form>
+			<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 			<label>Password:</label>
 			%if status == "error":
 			<div class="alert alert-danger" role="alert alert-danger">
