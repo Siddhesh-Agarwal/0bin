@@ -1,3 +1,2 @@
-# Development dependencies live in pyproject.toml under [project.optional-dependencies].
-# Install the project in editable mode with its dev extras:
--e .[dev]
+# Development dependencies are declared in pyproject.toml under [dependency-groups].
+# Install them with uv: uv sync

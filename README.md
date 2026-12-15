@@ -44,11 +44,19 @@ it does not appear in server logs.
 ## Requirements
 
 - Python 3.11 or newer.
+- [uv](https://docs.astral.sh/uv/) for development and building packages.
 - Node.js only if you want to rebuild the minified CSS/JS assets.
 
 ## Installation
 
-From this repository:
+From this repository, using [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv sync
+uv run zerobin
+```
+
+Or install the package into any Python environment with pip:
 
 ```bash
 python -m pip install .
@@ -74,6 +82,9 @@ zerobin runserver --host 127.0.0.1 --port 3255
 # or via the module entry point
 python -m zerobin
 ```
+
+When working from a uv-managed checkout, prefix commands with `uv run`, for
+example `uv run zerobin infos` or `uv run pytest`.
 
 Available commands:
 
@@ -130,21 +141,27 @@ Directories follow the platform conventions (via `platformdirs`), e.g. on Linux
 - The vendored SJCL was updated from the 2012 build to 1.0.9. Existing ciphertexts
   still decrypt: the client restores the legacy 1000-iteration PBKDF2 parameter
   when the `iter` field is missing. New pastes use 10000 iterations.
+- Packaging now uses uv's native `uv_build` backend instead of setuptools;
+  `uv.lock` pins development dependencies.
 - Existing paste files, config files, and secret keys continue to work in place.
 
 ## Development
 
-Install with the test and lint tools:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and sync
+the project with its locked dependencies and dev tools:
 
 ```bash
-python -m pip install -e ".[dev]"
+uv sync --locked
 ```
+
+The version lives in both `pyproject.toml` and `zerobin/VERSION`; keep them in
+sync when bumping it.
 
 Run the tests and linter:
 
 ```bash
-pytest
-ruff check .
+uv run pytest
+uv run ruff check .
 ```
 
 Check for dependency vulnerabilities (the Beaker advisory `PYSEC-2020-216` is
@@ -152,7 +169,13 @@ ignored with a documented justification; 0bin uses file-backed server-side
 sessions, not the affected serialized-cookie path):
 
 ```bash
-pip-audit --ignore-vuln PYSEC-2020-216
+uv run pip-audit --ignore-vuln PYSEC-2020-216
+```
+
+Build the distribution packages into `dist/`:
+
+```bash
+uv build
 ```
 
 Rebuild the minified CSS/JS assets. Node.js is required; `sass` and `uglify-js`
@@ -162,8 +185,10 @@ are fetched through `npx` when they are not installed:
 ./compress.sh
 ```
 
-Continuous integration runs ruff, pytest on Python 3.11–3.14, and pip-audit.
-Dependabot is configured for Python dependencies and GitHub Actions.
+Add or upgrade a dependency with `uv add <package>` (updates `pyproject.toml`
+and `uv.lock`). Continuous integration uses uv to run ruff, pytest on Python
+3.11–3.14, and pip-audit. Dependabot is configured for Python dependencies and
+GitHub Actions.
 
 ## Contributors
 

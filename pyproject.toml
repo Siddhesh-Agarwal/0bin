@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=77", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["uv_build>=0.13.15,<0.14"]
+build-backend = "uv_build"
 
 [project]
 name = "zerobin"
-dynamic = ["version"]
+version = "1.0.5"
 description = "A client side encrypted pastebin"
 readme = "README.md"
 license = "WTFPL"
@@ -36,13 +36,12 @@ dependencies = [
   "filelock>=3.13",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
   "pytest>=8.0",
   "webtest>=3.0",
   "doit>=0.37",
   "twine>=7.0",
-  "build>=1.0",
   "ruff>=0.6",
   "pip-audit>=2.7",
 ]
@@ -54,25 +53,9 @@ Source = "https://github.com/Tygs/0bin"
 [project.scripts]
 zerobin = "zerobin.cli:main"
 
-[tool.setuptools]
-include-package-data = true
-zip-safe = false
-
-[tool.setuptools.packages.find]
-include = ["zerobin*"]
-
-[tool.setuptools.dynamic]
-version = { attr = "zerobin.__version__" }
-
-[tool.setuptools.package-data]
-zerobin = [
-  "VERSION",
-  "default_settings.py",
-  "views/*",
-  "static/css/*",
-  "static/img/*",
-  "static/js/*",
-]
+[tool.uv.build-backend]
+module-name = "zerobin"
+module-root = ""
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

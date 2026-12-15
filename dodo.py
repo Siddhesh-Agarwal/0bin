@@ -1,3 +1,4 @@
+import re
 import subprocess
 import sys
 from fnmatch import fnmatch
@@ -41,18 +42,6 @@ def source_files(extensions=None, exclude=()):
                 yield file
 
 
-def task_generate_manifest():
-    def generate():
-        globs = " ".join(set(f"*{f.suffix}" for f in source_files()))
-        globs += " VERSION"
-        (ROOT / "MANIFEST.in").write_text(f"recursive-include zerobin {globs}")
-
-    return {
-        "targets": [ROOT / "MANIFEST.in"],
-        "actions": [generate],
-    }
-
-
 def task_compress():
     main_js = str(SOURCE_DIR / "static/js/main.min.js")
     main_css = str(SOURCE_DIR / "static/css/style.min.css")
@@ -70,8 +59,8 @@ def task_build():
     return {
         "targets": [DIST_DIR / f"zerobin-{ZEROBIN_VERSION}-py3-none-any.whl"],
         "file_dep": list(str(f) for f in source_files() if ".min." not in str(f)),
-        "task_dep": ["compress", "generate_manifest"],
-        "actions": ["python -m build --wheel"],
+        "task_dep": ["compress"],
+        "actions": ["uv build --wheel"],
     }
 
 
@@ -126,8 +115,18 @@ def task_bump_version():
 
         print("- Updating VERSION file")
         (SOURCE_DIR / "VERSION").write_text(new_version)
-        print("- Commiting VERSION file")
-        git("add", "zerobin/VERSION")
+        print("- Updating pyproject.toml version")
+        pyproject_path = ROOT / "pyproject.toml"
+        pyproject_text = pyproject_path.read_text()
+        pyproject_text = re.sub(
+            r'(?m)^version = "[^"]+"$',
+            f'version = "{new_version}"',
+            pyproject_text,
+            count=1,
+        )
+        pyproject_path.write_text(pyproject_text)
+        print("- Commiting version files")
+        git("add", "zerobin/VERSION", "pyproject.toml")
         git(
             "commit", "-m", f"Bumping to version {new_version}",
         )
