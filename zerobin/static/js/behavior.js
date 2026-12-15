@@ -486,6 +486,19 @@ window.zerobin = {
     /* Decrypt */
     setTimeout(function () {
       try {
+        /* Pastes written by the old vendored SJCL (2012) used 1000 PBKDF2
+           iterations and omitted the parameter. The current SJCL defaults to
+           10000 when the field is missing, so restore the old value for
+           those payloads. Payloads produced by current SJCL carry "iter". */
+        try {
+          var cipherData = JSON.parse(content);
+          if (cipherData && !("iter" in cipherData)) {
+            cipherData.iter = 1000;
+            content = JSON.stringify(cipherData);
+          }
+        } catch (ignored) {
+          /* leave malformed ciphertext for sjcl to reject */
+        }
         content = sjcl.decrypt(key, content);
         if (uncompressCallback) {
           uncompressCallback();

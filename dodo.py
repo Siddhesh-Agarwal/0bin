@@ -72,7 +72,7 @@ def task_build():
         "targets": [DIST_DIR / f"zerobin-{ZEROBIN_VERSION}-py3-none-any.whl"],
         "file_dep": list(str(f) for f in source_files() if ".min." not in str(f)),
         "task_dep": ["compress", "generate_manifest"],
-        "actions": ["python setup.py bdist_wheel"],
+        "actions": ["python -m build --wheel"],
     }
 
 
