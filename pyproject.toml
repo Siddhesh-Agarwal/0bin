@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "zerobin"
 dynamic = ["version"]
 description = "A client side encrypted pastebin"
 readme = "README.rst"
-license = { text = "WTFPL" }
+license = "WTFPL"
+license-files = ["LICENCE"]
 authors = [
   { name = "Sam et Max", email = "lesametlemax@gmail.com" },
 ]
