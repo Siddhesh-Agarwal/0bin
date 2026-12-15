@@ -1,3 +1,5 @@
+[% extends "base.tpl" %]
+[% block content %]
 
 <form action="./logout/" method="post">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -20,16 +22,16 @@
   </svg>
 </div>
 
-%if status == "error":
+[% if status == "error" %]
   <div class="alert alert-danger" role="alert alert-danger">
       {{message}}
   </div>
-%end
-%if status == "ok" and message:
+[% endif %]
+[% if status == "ok" and message %]
   <div class="alert alert-success" role="alert">
       {{message}}
   </div>
-%end
+[% endif %]
 
 <form action="." method="post">
 
@@ -43,5 +45,4 @@
   </div>
 
 </form>
-
-% rebase('base', settings=settings, pastes_count=pastes_count)
+[% endblock %]

@@ -5,7 +5,6 @@ import secrets
 from pathlib import Path
 from runpy import run_path
 
-import bottle
 from platformdirs import user_config_dir, user_data_dir
 
 import zerobin
@@ -122,14 +121,9 @@ def ensure_app_context(data_dir=None, config_dir=None):
     settings.SESSIONS_DIR = settings.DATA_DIR / "sessions"
     settings.SESSIONS_DIR.mkdir(exist_ok=True)
 
-    bottle.TEMPLATE_PATH.insert(0, zerobin.ROOT_DIR / "views")
-
     CUSTOM_VIEWS_DIR = settings.CONFIG_DIR / "custom_views"
     CUSTOM_VIEWS_DIR.mkdir(exist_ok=True)
-
-    bottle.TEMPLATE_PATH.insert(0, CUSTOM_VIEWS_DIR)
-
-    bottle.BaseRequest.MEMFILE_MAX = settings.MAX_SIZE + (1024 * 100)
+    settings.CUSTOM_VIEWS_DIR = CUSTOM_VIEWS_DIR
 
     secret_key_file = settings.CONFIG_DIR / "secret_key"
     if not secret_key_file.is_file():

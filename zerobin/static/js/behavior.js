@@ -10,7 +10,7 @@
 /* Start random number generator seeding ASAP */
 sjcl.random.startCollectors();
 
-// Vue template syntax conflicts with bottle template syntax
+// Vue template syntax ({% %}) conflicts with server template syntax
 Vue.options.delimiters = ['{%', '%}'];
 
 // Force focus for textarea (firefox hack)

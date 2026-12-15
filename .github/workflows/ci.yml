@@ -26,4 +26,4 @@ jobs:
       - name: Test
         run: uv run pytest
       - name: Dependency audit
-        run: uv run pip-audit --ignore-vuln PYSEC-2020-216
+        run: uv run pip-audit

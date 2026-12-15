@@ -1,3 +1,5 @@
+[% extends "base.tpl" %]
+[% block content %]
 <p class="alert alert-warning alert-dismissible" :dummy="currentPaste.type = 'not_found'">
   <a class="close" data-dismiss="alert" href="#" @click.prevent="$event.target.parentNode.remove()">×</a>
   <strong class="title">404 Error!</strong>
@@ -56,8 +58,4 @@
   </div>
 
 </form>
-
-
-
-
-% rebase('base', settings=settings, pastes_count=pastes_count)
+[% endblock %]

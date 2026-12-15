@@ -74,7 +74,7 @@ class _DictSession(dict):
         self.saved = True
 
 
-def test_csrf_token_saves_beaker_session():
+def test_csrf_token_saves_session_when_save_is_available():
     session = _DictSession()
 
     get_csrf_token(session)

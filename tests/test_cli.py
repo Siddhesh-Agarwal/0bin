@@ -14,7 +14,7 @@ def test_no_arguments_dispatches_to_runserver(monkeypatch):
     main([])
 
     assert seen["host"] == ""
-    assert seen["server"] == "waitress"
+    assert seen["server"] == "uvicorn"
 
 
 def test_runserver_flags_are_preserved():
@@ -32,7 +32,7 @@ def test_runserver_flags_are_preserved():
             "--debug",
             "true",
             "--server",
-            "wsgiref",
+            "uvicorn",
         ]
     )
 
@@ -41,7 +41,7 @@ def test_runserver_flags_are_preserved():
     assert args.config_dir == "/cfg"
     assert args.data_dir == "/data"
     assert args.debug == "true"
-    assert args.server == "wsgiref"
+    assert args.server == "uvicorn"
 
 
 def test_runserver_defaults():
@@ -50,7 +50,7 @@ def test_runserver_defaults():
     assert args.host == ""
     assert args.port == ""
     assert args.debug is None
-    assert args.server == "waitress"
+    assert args.server == "uvicorn"
     assert args.version is False
 
 

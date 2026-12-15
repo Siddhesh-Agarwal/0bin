@@ -10,14 +10,14 @@
   <link rel="icon" href="/static/img/favicon.ico" />
   <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png" />
 
-  %if not settings.DEBUG:
+  [% if not settings.DEBUG %]
   <link href="/static/css/style.min.css?{{ VERSION }}" rel="stylesheet" />
-  %else:
+  [% else %]
   <link href="/static/css/prettify.css" rel="stylesheet" />
   <link href="/static/css/desert.css" rel="stylesheet" />
   <link href="/static/css/bootswatch.4.5.css" rel="stylesheet">
   <link href="/static/css/style.css?{{ VERSION }}" rel="stylesheet">
-  %end
+  [% endif %]
 
 </head>
 
@@ -83,9 +83,9 @@
 
     <div class="container-md" id="wrap-content">
 
-      %if defined('paste') and paste.title:
+      [% if paste is defined and paste.title %]
       <h1 :class="{ 'reader-mode-title': readerMode}">{{ paste.title }}</h1>
-      %end
+      [% endif %]
 
 
       <p :class="'alert alert-' + msg.type" v-for="msg in messages">
@@ -96,39 +96,39 @@
           @click.once.prevent="msg.action.callback($event)">{% msg.action.message %}</a>
       </p>
 
-      <div id='main'>{{!base}}</div>
+      <div id='main'>[% block content %][% endblock %]</div>
     </div>
 
     <footer class="footer">
       <ul>
-        %for i, entry in enumerate(settings.MENU):
+        [% for entry in settings.MENU %]
         <li>
-          %if "mailto:" in entry[1]:
+          [% if "mailto:" in entry[1] %]
           <span :title='formatEmail(`{{ entry[1].replace("mailto:", "").replace("@", "__AT__") }}`)' class="email-link">
             {{ entry[0] }}
           </span>
-          %else:
+          [% else %]
           <a href="{{ entry[1] }}">{{ entry[0] }}</a>
-          %end
+          [% endif %]
         </li>
-        %end
+        [% endfor %]
       </ul>
 
-      %if settings.DISPLAY_COUNTER:
+      [% if settings.DISPLAY_COUNTER %]
       <strong>{{ pastes_count }}</strong> pastes øbinned
-      %end
+      [% endif %]
     </footer>
 
   </div>
 
-  %if not settings.DEBUG:
+  [% if not settings.DEBUG %]
   <script src="/static/js/main.min.js?{{ VERSION }}"></script>
-  %else:
+  [% else %]
   <script src="/static/js/vue.js"></script>
   <script src="/static/js/sjcl.js"></script>
   <script src="/static/js/behavior.js?{{ VERSION }}"></script>
   <script src="/static/js/prettify.min.js"></script>
-  %end
+  [% endif %]
 
   <script type="text/javascript">
     zerobin.max_size = {{ settings.MAX_SIZE }};

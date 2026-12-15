@@ -1,5 +1,7 @@
-%if "burn_after_reading" in str(paste.expiration):
-%if keep_alive:
+[% extends "base.tpl" %]
+[% block content %]
+[% if "burn_after_reading" in (paste.expiration|string) %]
+[% if keep_alive %]
 <p class="alert alert-dismissible alert-primary">
   <a class="close" data-dismiss="alert" href="#" @click.prevent="$event.target.parentNode.remove()">×</a>
   <strong class="title">Ok!</strong>
@@ -7,7 +9,7 @@
     This paste will be deleted the next time it is read.
   </span>
 </p>
-%else:
+[% else %]
 <p class="alert alert-warning alert-dismissible">
   <a class="close" data-dismiss="alert" href="#" @click.prevent="$event.target.parentNode.remove()">×</a>
   <strong class="title">Warning!</strong>
@@ -16,8 +18,8 @@
     there is no way to recover it.
   </span>
 </p>
-%end
-%end
+[% endif %]
+[% endif %]
 <div class="well paste-form">
   <form action="/" method="get" accept-charset="utf-8">
 
@@ -74,10 +76,10 @@
       </div>
     </div>
 
-    %expiration = paste.humanized_expiration
-    %if expiration:
+    [% set expiration = paste.humanized_expiration %]
+    [% if expiration %]
     <span id="expiration-tag">Expire {{ expiration }}</span>
-    %end
+    [% endif %]
 
     <pre id="paste-content" class="prettyprint" v-if="!readerMode">
         <code>
@@ -235,6 +237,4 @@
     </div>
   </form>
 </div>
-
-
-% rebase("base", settings=settings, pastes_count=pastes_count)
+[% endblock %]

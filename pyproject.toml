@@ -24,26 +24,28 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
-  "Framework :: Bottle",
-  "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
+  "Framework :: FastAPI",
+  "Topic :: Internet :: WWW/HTTP",
 ]
 dependencies = [
-  "bottle>=0.13.5,<0.14",
-  "Beaker>=1.14.1",
-  "waitress>=3.0.2",
   "platformdirs>=4.0",
   "nh3>=0.3.8",
   "filelock>=3.13",
+  "fastapi>=0.168.1",
+  "uvicorn>=0.57.0",
+  "jinja2>=3.1.6",
+  "python-multipart>=0.0.34",
+  "itsdangerous>=2.2.0",
 ]
 
 [dependency-groups]
 dev = [
   "pytest>=8.0",
-  "webtest>=3.0",
   "doit>=0.37",
   "twine>=7.0",
   "ruff>=0.6",
   "pip-audit>=2.7",
+  "httpx2>=2.18.1",
 ]
 
 [project.urls]
@@ -68,8 +70,6 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]
 ignore = [
-  # Bottle's template engine is written for the historical 79-column style;
-  # edited templates are not Python, but keep the ignore list small.
   "E501",
 ]
 

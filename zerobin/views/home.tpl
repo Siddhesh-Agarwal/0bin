@@ -1,3 +1,5 @@
+[% extends "base.tpl" %]
+[% block content %]
 <form class="well" method="post" action="/paste/create" @submit.prevent="encryptAndSendPaste()">
   <div class="d-flex justify-content-between">
 
@@ -79,6 +81,4 @@
   </div>
 
 </form>
-
-
-% rebase("base", settings=settings, pastes_count=pastes_count)
+[% endblock %]

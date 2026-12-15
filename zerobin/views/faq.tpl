@@ -1,3 +1,5 @@
+[% extends "base.tpl" %]
+[% block content %]
 <div class="well" id="faq">
 
    <h1>FAQ</h1>
@@ -70,6 +72,4 @@
             You can either download a tarball or clone the repository.</p>
 
 </div>
-
-
-% rebase("base", settings=settings, pastes_count=pastes_count)
+[% endblock %]

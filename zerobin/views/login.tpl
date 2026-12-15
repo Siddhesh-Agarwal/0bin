@@ -1,3 +1,5 @@
+[% extends "base.tpl" %]
+[% block content %]
 <form class="form-group" action="." method="post">
 	<div class="login-form">
 
@@ -13,11 +15,11 @@
 		<form>
 			<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 			<label>Password:</label>
-			%if status == "error":
+			[% if status == "error" %]
 			<div class="alert alert-danger" role="alert alert-danger">
 					{{message}}
 			</div>
-      %end
+      [% endif %]
       <div class="input-group">
         <input type="password" id="password-field" placeholder="Enter your admin password here" name="password">
         <div class="input-group-append">
@@ -28,5 +30,4 @@
   </div>
 
 </form>
-
-% rebase('base', settings=settings, pastes_count=pastes_count)
+[% endblock %]

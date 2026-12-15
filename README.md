@@ -73,7 +73,7 @@ depending on your setup.
 
 ## Usage
 
-With no arguments, `zerobin` starts the embedded server (Waitress):
+With no arguments, `zerobin` starts the embedded server (Uvicorn):
 
 ```bash
 zerobin
@@ -96,8 +96,15 @@ Available commands:
 | `zerobin delete-paste [--quiet] PASTE...` | Delete pastes by ID or URL. |
 | `zerobin clean-expired-pastes` | Delete expired pastes and empty paste directories. Flags: `--dry-run`, `--verbose`, `--config-dir`, `--data-dir`. |
 
-The default server adapter is `waitress`. `--server paste` is still accepted
-if you install the Paste package yourself, but it is no longer a dependency.
+The web app is ASGI-based (FastAPI) and runs on Uvicorn by default; `--server`
+only accepts `uvicorn`. For production you can serve the ASGI app directly
+with Uvicorn or another ASGI server:
+
+```bash
+uvicorn zerobin.asgi:app --host 127.0.0.1 --port 3255
+```
+
+`zerobin.wsgi:app` remains as a compatibility alias for the same ASGI app.
 
 ### Environment variables
 
@@ -133,7 +140,16 @@ Directories follow the platform conventions (via `platformdirs`), e.g. on Linux
 ## Upgrading from 1.0.5
 
 - Python 3.11 or newer is required.
-- The default embedded server is Waitress. Paste is no longer a dependency.
+- The web layer migrated from Bottle/Beaker/Waitress to FastAPI + Starlette +
+  Uvicorn, with Pydantic form validation and Jinja2 templates. `--server` now
+  accepts only `uvicorn` (the default); `zerobin.asgi:app` is the ASGI app and
+  `zerobin.wsgi:app` remains as an alias.
+- Custom templates in `custom_views/` must be converted from Bottle
+  SimpleTemplate to Jinja2. Server blocks use `[% ... %]` (comments `[# ... #]`)
+  so the existing Vue `{% ... %}` delimiters keep working; `{{ ... }}` remains
+  a server-side expression. The packaged templates show the converted syntax.
+- Admin sessions are now signed cookies (`zerobin.session`) instead of Beaker
+  server-side files, so admins have to log in again after upgrading.
 - Admin login/delete/logout forms now require a hidden `csrf_token` input. If
   you use custom admin templates in your config dir, add it.
 - Timestamps are stored in UTC; pastes written by 1.0.5 are still read as local
@@ -164,12 +180,10 @@ uv run pytest
 uv run ruff check .
 ```
 
-Check for dependency vulnerabilities (the Beaker advisory `PYSEC-2020-216` is
-ignored with a documented justification; 0bin uses file-backed server-side
-sessions, not the affected serialized-cookie path):
+Check for dependency vulnerabilities:
 
 ```bash
-uv run pip-audit --ignore-vuln PYSEC-2020-216
+uv run pip-audit
 ```
 
 Build the distribution packages into `dist/`:
@@ -200,8 +214,9 @@ GitHub Actions.
   sebsauvage.
 - Licensed under the [WTFPL](http://en.wikipedia.org/wiki/WTFPL)
   (see [LICENCE](LICENCE)).
-- Uses [bottle](https://bottlepy.org/), [Beaker](https://beaker.readthedocs.io/),
-  [Waitress](https://docs.pylonsproject.org/projects/waitress/),
+- Uses [FastAPI](https://fastapi.tiangolo.com/),
+  [Starlette](https://www.starlette.io/), [Pydantic](https://docs.pydantic.dev/),
+  [Uvicorn](https://www.uvicorn.org/), [Jinja2](https://jinja.palletsprojects.com/),
   [nh3](https://github.com/messense/nh3), [platformdirs](https://github.com/tox-dev/platformdirs),
   and [filelock](https://github.com/tox-dev/filelock).
 - Client-side cryptography uses [SJCL](https://github.com/bitwiseshiftleft/sjcl);

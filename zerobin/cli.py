@@ -10,7 +10,7 @@ import os
 import re
 import sys
 
-from bottle import run
+import uvicorn
 
 import zerobin
 from zerobin.paste import Paste
@@ -39,11 +39,18 @@ def runserver(
     data_dir="",
     debug=None,
     version=False,
-    server="waitress",
+    server="uvicorn",
 ):
     if version:
         print("0bin V%s" % zerobin.__version__)
         sys.exit(0)
+
+    if server != "uvicorn":
+        print(
+            f"Unsupported server {server!r}: only 'uvicorn' is available.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
 
     try:
         if debug is not None:
@@ -63,21 +70,26 @@ def runserver(
     updated_settings.PORT = port or os.environ.get(
         "ZEROBIN_PORT", updated_settings.PORT
     )
+    port_number = int(updated_settings.PORT)
 
     if updated_settings.DEBUG:
         print(
             f"Admin URL for dev: http://{updated_settings.HOST}:{updated_settings.PORT}{settings.ADMIN_URL}"
         )
         print()
-        run(
-            app,
+        if config_dir:
+            os.environ["ZEROBIN_CONFIG_DIR"] = config_dir
+        if data_dir:
+            os.environ["ZEROBIN_DATA_DIR"] = data_dir
+        os.environ["ZEROBIN_DEBUG"] = "true"
+        uvicorn.run(
+            "zerobin.asgi:app",
             host=updated_settings.HOST,
-            port=updated_settings.PORT,
-            reloader=True,
-            server=server,
+            port=port_number,
+            reload=True,
         )
     else:
-        run(app, host=settings.HOST, port=updated_settings.PORT, server=server)
+        uvicorn.run(app, host=updated_settings.HOST, port=port_number)
 
 
 # The regex parse the url and separate the paste's id from the decription key
@@ -227,7 +239,7 @@ def build_parser():
     runserver_parser.add_argument("--data-dir", default="")
     runserver_parser.add_argument("--debug", default=None)
     runserver_parser.add_argument("--version", action="store_true")
-    runserver_parser.add_argument("--server", default="waitress")
+    runserver_parser.add_argument("--server", default="uvicorn")
     runserver_parser.set_defaults(func=runserver)
 
     delete_parser = subparsers.add_parser("delete-paste", help="Remove pastes.")

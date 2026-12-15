@@ -1,3 +1,5 @@
+[% extends "base.tpl" %]
+[% block content %]
 <div class="well" id="buy_bitcoin">
    <h1>How To Buy Bitcoin?</h1>
 
@@ -145,7 +147,4 @@
 
 
 </div>
-
-
-
-% rebase("base", settings=settings, pastes_count=pastes_count)
+[% endblock %]
