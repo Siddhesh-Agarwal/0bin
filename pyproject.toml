@@ -6,11 +6,14 @@ build-backend = "setuptools.build_meta"
 name = "zerobin"
 dynamic = ["version"]
 description = "A client side encrypted pastebin"
-readme = "README.rst"
+readme = "README.md"
 license = "WTFPL"
 license-files = ["LICENCE"]
 authors = [
   { name = "Sam et Max", email = "lesametlemax@gmail.com" },
+]
+maintainers = [
+  { name = "Siddhesh Agarwal", email = "siddhesh.agarwal@gmail.com" },
 ]
 keywords = ["pastebin", "encryption"]
 requires-python = ">=3.11"
