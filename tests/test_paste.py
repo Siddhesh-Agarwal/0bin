@@ -36,7 +36,7 @@ def test_title_and_address_are_stripped_of_html():
 
 @pytest.mark.parametrize(
     "bad_id",
-    ["../etc/passwd", "a/b", "..", "abc", "", "x" * 65, "abc.def"],
+    ["../etc/passwd", "a/b", "..", "abc", "", "x" * 65, "abc.def", "abcd\n"],
 )
 def test_get_path_rejects_unsafe_ids(bad_id):
     with pytest.raises(ValueError):

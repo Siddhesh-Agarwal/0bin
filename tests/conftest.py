@@ -6,14 +6,17 @@ admin URL at import time, so it must not change between tests. The data
 directory is isolated per test.
 """
 
+import atexit
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
 _SESSION_ROOT = Path(tempfile.mkdtemp(prefix="zerobin-tests-"))
+atexit.register(shutil.rmtree, _SESSION_ROOT, ignore_errors=True)
 
-os.environ.setdefault("ZEROBIN_DATA_DIR", str(_SESSION_ROOT / "data"))
-os.environ.setdefault("ZEROBIN_CONFIG_DIR", str(_SESSION_ROOT / "config"))
+os.environ["ZEROBIN_DATA_DIR"] = str(_SESSION_ROOT / "data")
+os.environ["ZEROBIN_CONFIG_DIR"] = str(_SESSION_ROOT / "config")
 
 import pytest  # noqa: E402
 

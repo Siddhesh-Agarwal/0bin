@@ -10,7 +10,7 @@ from filelock import FileLock
 
 from zerobin.utils import settings
 
-PASTE_ID_RE = re.compile(r"^[A-Za-z0-9+_-]{4,64}$")
+PASTE_ID_RE = re.compile(r"[A-Za-z0-9+_-]{4,64}")
 
 
 class Paste(object):
@@ -85,7 +85,7 @@ class Paste(object):
             Reject anything that is not a plain paste id so a crafted id can
             never walk outside the paste directory.
         """
-        if not isinstance(uuid, str) or not PASTE_ID_RE.match(uuid):
+        if not isinstance(uuid, str) or not PASTE_ID_RE.fullmatch(uuid):
             raise ValueError(f"Invalid paste id: {uuid!r}")
         return cls.build_path(uuid[:2], uuid[2:4], uuid)
 

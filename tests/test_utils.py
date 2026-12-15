@@ -39,10 +39,14 @@ def test_password_round_trip():
     assert check_password("wrong") is False
 
 
-def test_ensure_app_context_creates_admin_password_placeholder():
-    # fresh_settings already ran ensure_app_context on a clean config dir.
-    assert (settings.CONFIG_DIR / "secret_key").is_file()
-    assert settings.ADMIN_PASSWORD_FILE.is_file()
+def test_ensure_app_context_creates_admin_password_placeholder(tmp_path):
+    config_dir = tmp_path / "fresh-config"
+    data_dir = tmp_path / "fresh-data"
+
+    ensure_app_context(data_dir=data_dir, config_dir=config_dir)
+
+    assert (config_dir / "secret_key").is_file()
+    assert (config_dir / "admin_password").is_file()
 
 
 def test_ensure_app_context_is_idempotent_for_secret_key():

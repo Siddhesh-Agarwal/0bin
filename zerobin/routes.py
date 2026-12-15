@@ -40,30 +40,24 @@ GLOBAL_CONTEXT = {
 }
 
 
-app = Bottle()
-
 ADMIN_LOGIN_URL = settings.ADMIN_URL + "login/"
 
 
-@app.route("/")
 @view("home")
 def index():
     return GLOBAL_CONTEXT
 
 
-@app.get("/faq/")
 @view("faq")
 def faq():
     return GLOBAL_CONTEXT
 
-@app.route("/buy_bitcoin")
+
 @view("buy_bitcoin")
 def buy_bitcoin():
     return GLOBAL_CONTEXT
 
 
-@app.get(settings.ADMIN_URL)
-@app.post(settings.ADMIN_URL)
 @view("admin")
 def admin():
     session = request.environ.get("beaker.session")
@@ -104,8 +98,6 @@ def admin():
     }
 
 
-@app.get(ADMIN_LOGIN_URL)
-@app.post(ADMIN_LOGIN_URL)
 @view("login")
 def login():
     session = request.environ.get("beaker.session")
@@ -136,7 +128,6 @@ def login():
     }
 
 
-@app.post(settings.ADMIN_URL + "logout/")
 def logout():
     session = request.environ.get("beaker.session")
     if not check_csrf(session, request.forms.get("csrf_token")):
@@ -146,7 +137,6 @@ def logout():
     redirect("/")
 
 
-@app.post("/paste/create")
 def create_paste():
 
     # Reject what is too small, too big, or what does not seem encrypted to
@@ -184,7 +174,6 @@ def create_paste():
     return {"status": "ok", "paste": paste.uuid, "owner_key": paste.owner_key}
 
 
-@app.get("/paste/<paste_id>")
 @view("paste")
 def display_paste(paste_id):
 
@@ -217,7 +206,6 @@ def display_paste(paste_id):
     return {"paste": paste, "keep_alive": keep_alive, **GLOBAL_CONTEXT}
 
 
-@app.delete("/paste/<paste_id>")
 def delete_paste(paste_id):
 
     try:
@@ -236,15 +224,56 @@ def delete_paste(paste_id):
     }
 
 
-@app.error(404)
 @view("404")
 def error404(code):
     return GLOBAL_CONTEXT
 
 
-@app.get("/static/<filename:path>")
 def server_static(filename):
     return static_file(filename, root=settings.STATIC_FILES_ROOT)
+
+
+def _build_wsgi_app():
+    """Build a Bottle app and Beaker session middleware for the current settings.
+
+    Routes (including the admin URL derived from the secret key) and the
+    session store are bound when the app is built, so ``get_app()`` must build
+    a fresh app after ``ensure_app_context()`` has resolved config/data dirs.
+    """
+    global ADMIN_LOGIN_URL
+
+    admin_url = settings.ADMIN_URL
+    ADMIN_LOGIN_URL = admin_url + "login/"
+
+    site = Bottle()
+    site.route("/", callback=index)
+    site.get("/faq/", callback=faq)
+    site.route("/buy_bitcoin", callback=buy_bitcoin)
+    site.get(admin_url, callback=admin)
+    site.post(admin_url, callback=admin)
+    site.get(ADMIN_LOGIN_URL, callback=login)
+    site.post(ADMIN_LOGIN_URL, callback=login)
+    site.post(admin_url + "logout/", callback=logout)
+    site.post("/paste/create", callback=create_paste)
+    site.get("/paste/<paste_id>", callback=display_paste)
+    site.delete("/paste/<paste_id>", callback=delete_paste)
+    site.error(404, callback=error404)
+    site.get("/static/<filename:path>", callback=server_static)
+
+    return SessionMiddleware(
+        site,
+        {
+            "session.type": "file",
+            "session.cookie_expires": 300,
+            "session.data_dir": settings.SESSIONS_DIR,
+            "session.auto": True,
+            "session.httponly": True,
+            "session.samesite": "Lax",
+            "session.secure": strtobool(
+                os.environ.get("ZEROBIN_SECURE_COOKIES", "false")
+            ),
+        },
+    )
 
 
 def get_app(debug=None, config_dir="", data_dir=""):
@@ -279,18 +308,7 @@ def get_app(debug=None, config_dir="", data_dir=""):
     if settings.PASTE_ID_LENGTH < 4:
         raise SettingsValidationError("PASTE_ID_LENGTH cannot be lower than 4")
 
-    return settings, app
+    return settings, _build_wsgi_app()
 
 
-app = SessionMiddleware(
-    app,
-    {
-        "session.type": "file",
-        "session.cookie_expires": 300,
-        "session.data_dir": settings.SESSIONS_DIR,
-        "session.auto": True,
-        "session.httponly": True,
-        "session.samesite": "Lax",
-        "session.secure": strtobool(os.environ.get("ZEROBIN_SECURE_COOKIES", "false")),
-    },
-)
+app = _build_wsgi_app()

@@ -18,7 +18,7 @@
 ## Application wiring and quirks
 
 - CLI entrypoint is `zerobin.cli:main` (argparse). No arguments defaults to `runserver`; preserve subcommand and flag names. Default WSGI server is Waitress (`--server paste` only works if Paste is installed separately).
-- `zerobin/routes.py` calls `ensure_app_context()` at import and wraps the module `app` in Beaker `SessionMiddleware` at the bottom. Routes and `ADMIN_URL` (derived from the secret key) are fixed at import time; changing config dir later does not re-register them. `get_app()` returns the middleware-wrapped app.
+- `zerobin/routes.py` calls `ensure_app_context()` at import to build the module-level `app`. `get_app()` resolves the requested config/data dirs and rebuilds a fresh Bottle app plus Beaker `SessionMiddleware` via `_build_wsgi_app()`, so routes, `ADMIN_URL` (derived from the secret key), and the session store follow the resolved dirs. Use `get_app()` rather than the module-level `app` when overriding dirs.
 - `zerobin.utils.settings` is a process-wide singleton (`SettingsContainer`). `ensure_app_context()` honours `ZEROBIN_DATA_DIR` / `ZEROBIN_CONFIG_DIR`; defaults come from `platformdirs`.
 - Bottle routes use 0.13 `<name>` syntax, not deprecated `:name` (which emits a deprecation warning).
 - Admin POSTs (`login/`, paste delete, `logout/`) require a session-bound CSRF token. Any admin template edit must keep a hidden `csrf_token` input. Session cookies are HttpOnly, SameSite=Lax; `ZEROBIN_SECURE_COOKIES` enables Secure.

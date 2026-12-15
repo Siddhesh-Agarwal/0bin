@@ -31,16 +31,16 @@ CSS_OUTPUT=${CSSDIR}style.min.css
 echo "Compressing CSS..."
 
 echo $'\n''/* Prettify */' >> "$CSS_OUTPUT"
-"${SASS[@]}" --no-source-map --style=expanded "${CSSDIR}prettify.css" >> "$CSS_OUTPUT"
+"${SASS[@]}" --no-source-map --style=compressed "${CSSDIR}prettify.css" >> "$CSS_OUTPUT"
 
 echo $'\n''/* Desert prettify theme */' >> "$CSS_OUTPUT"
-"${SASS[@]}" --no-source-map --style=expanded "${CSSDIR}desert.css" >> "$CSS_OUTPUT"
+"${SASS[@]}" --no-source-map --style=compressed "${CSSDIR}desert.css" >> "$CSS_OUTPUT"
 
 echo $'\n''/* Bootswatch bootstrap theme */' >> "$CSS_OUTPUT"
-"${SASS[@]}" --no-source-map --style=expanded "${CSSDIR}bootswatch.4.5.css" >> "$CSS_OUTPUT"
+"${SASS[@]}" --no-source-map --style=compressed "${CSSDIR}bootswatch.4.5.css" >> "$CSS_OUTPUT"
 
 echo $'\n''/* Our own CSS */' >> "$CSS_OUTPUT"
-"${SASS[@]}" --no-source-map --style=expanded "${CSSDIR}style.css" >> "$CSS_OUTPUT"
+"${SASS[@]}" --no-source-map --style=compressed "${CSSDIR}style.css" >> "$CSS_OUTPUT"
 
 echo "Compressing JS..."
 

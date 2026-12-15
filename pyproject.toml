@@ -28,7 +28,7 @@ classifiers = [
   "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
 ]
 dependencies = [
-  "bottle>=0.13.5",
+  "bottle>=0.13.5,<0.14",
   "Beaker>=1.14.1",
   "waitress>=3.0.2",
   "platformdirs>=4.0",
