@@ -88,3 +88,6 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]
+# Settings files intentionally star-import the defaults and local defaults.
+"docs/example_settings.py" = ["F403", "F405"]
+"dodo.py" = ["F403", "F405"]

@@ -6,25 +6,22 @@
 """
 
 import argparse
-import sys
-import re
 import os
-
-import zerobin
-
-from zerobin.utils import (
-    settings,
-    SettingsValidationError,
-    ensure_app_context,
-    hash_password,
-    strtobool,
-)
-from zerobin.routes import get_app
-from zerobin.paste import Paste
-
+import re
+import sys
 
 from bottle import run
 
+import zerobin
+from zerobin.paste import Paste
+from zerobin.routes import get_app
+from zerobin.utils import (
+    SettingsValidationError,
+    ensure_app_context,
+    hash_password,
+    settings,
+    strtobool,
+)
 
 SUBCOMMANDS = (
     "runserver",

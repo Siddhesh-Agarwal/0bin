@@ -3,36 +3,31 @@
 """
 
 import os
-
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from datetime import datetime, timedelta, timezone
-
-import bottle
+from beaker.middleware import SessionMiddleware
 from bottle import (
     Bottle,
     HTTPError,
-    static_file,
-    view,
-    request,
     HTTPResponse,
     redirect,
+    request,
+    static_file,
+    view,
 )
 
-from beaker.middleware import SessionMiddleware
-
 from zerobin import __version__
+from zerobin.paste import Paste
 from zerobin.utils import (
     SettingsValidationError,
-    ensure_app_context,
     check_csrf,
     check_password,
+    ensure_app_context,
     get_csrf_token,
     settings,
     strtobool,
 )
-from zerobin.paste import Paste
-
 
 ensure_app_context()
 

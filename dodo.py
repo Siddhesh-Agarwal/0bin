@@ -1,8 +1,7 @@
-import sys
 import subprocess
-
-from pathlib import Path
+import sys
 from fnmatch import fnmatch
+from pathlib import Path
 
 from doit.tools import PythonInteractiveAction
 

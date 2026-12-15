@@ -1,6 +1,5 @@
 import pytest
 
-from zerobin import utils
 from zerobin.utils import (
     check_csrf,
     check_password,

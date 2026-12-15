@@ -22,11 +22,11 @@ To run zerobin, download zerobin.pyz from the latest release_ then:
 
     python zerobin.pyz
 
-0bin requires Python 3.7 or higher.
+0bin requires Python 3.11 or higher.
 
-You may need to type :code:`py -3.7 zerobin.pyz` on Windows, or :code:`python3.7 zerobin.pyz` on Mac/Linux, depending on your configuration.
+You may need to type :code:`py -3.11 zerobin.pyz` on Windows, or :code:`python3.11 zerobin.pyz` on Mac/Linux, depending on your configuration.
 
-If you are familiar with the Python ecosystem, you can also :code:`python -m pip install zerobin --user` and run :code:`python -m zerobin` for the same effect.
+If you are familiar with the Python ecosystem, you can also :code:`python -m pip install zerobin --user` and run :code:`python -m zerobin` (or :code:`zerobin runserver`) for the same effect.
 
 
 How it works
@@ -79,7 +79,39 @@ Known issues
 .. _WTFPL licence: http://en.wikipedia.org/wiki/WTFPL
 .. _release: https://github.com/Tygs/0bin/releases
 
+Development
+===========
+
+Install in editable mode with the test and lint tools::
+
+    python -m pip install -e ".[dev]"
+
+Run the test suite and linter::
+
+    pytest
+    ruff check .
+
+Rebuild the minified CSS/JS assets (requires Node.js; ``sass`` and
+``uglify-js`` are fetched through ``npx`` when not installed)::
+
+    ./compress.sh
+
+Upgrading from 1.0.5
+====================
+
+- Python 3.11 or newer is required.
+- The default embedded server is now waitress. ``--server paste`` still works
+  if you install Paste yourself, but Paste is no longer a dependency.
+- The admin forms (login, delete, logout) now include a CSRF token. If you use
+  custom admin templates in your config dir, add a hidden ``csrf_token`` input
+  to each POST form.
+- Timestamps are stored as UTC. Pastes written by 1.0.5 are still read using
+  local time.
+- The vendored SJCL was updated to 1.0.9; ciphertexts created by the old
+  version still decrypt because the client restores the legacy 1000-iteration
+  parameter.
+
 Contributing
-=============
+============
 
 We cannot accept contributions for the moment, and will ignore PR.

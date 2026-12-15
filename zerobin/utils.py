@@ -1,19 +1,15 @@
 import hashlib
 import hmac
-import secrets
 import os
-
+import secrets
 from pathlib import Path
+from runpy import run_path
 
 import bottle
-
 from platformdirs import user_config_dir, user_data_dir
 
 import zerobin
 from zerobin import default_settings
-
-
-from runpy import run_path
 
 
 class SettingsValidationError(Exception):
