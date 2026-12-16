@@ -92,8 +92,15 @@ def test_public_pages_render() -> None:
     assert "{% isUploading" in home.text
     assert "[%" not in home.text
 
-    for path in ("/faq/", "/buy_bitcoin"):
-        assert app.get(path).status_code == HTTPStatus.OK
+
+def test_footer_links_to_project_repository_and_removed_routes_are_gone() -> None:
+    app = _app()
+
+    home = app.get("/")
+
+    assert "https://github.com/Siddhesh-Agarwal/0bin" in home.text
+    assert app.get("/faq/").status_code == HTTPStatus.NOT_FOUND
+    assert app.get("/buy_bitcoin").status_code == HTTPStatus.NOT_FOUND
 
 
 def test_admin_login_requires_csrf_token() -> None:

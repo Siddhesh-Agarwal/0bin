@@ -73,14 +73,14 @@ depending on your setup.
 
 ## Usage
 
-With no arguments, `zerobin` starts the embedded server (Uvicorn):
+Commands are explicit; running `zerobin` with no arguments shows help. Start the embedded server (Uvicorn) with:
 
 ```bash
-zerobin
-# or explicitly
 zerobin runserver --host 127.0.0.1 --port 3255
 # or via the module entry point
-python -m zerobin
+python -m zerobin --help
+# print the version
+zerobin --version
 ```
 
 When working from a uv-managed checkout, prefix commands with `uv run`, for
@@ -90,11 +90,13 @@ Available commands:
 
 | Command | Description |
 | --- | --- |
-| `zerobin runserver` | Start the embedded web server (default command). Flags: `--host`, `--port`, `--config-dir`, `--data-dir`, `--debug VALUE`, `--version`, `--server ADAPTER`. |
-| `zerobin infos` | Print the generated admin URL and configured directories. |
-| `zerobin set-admin-password PASSWORD` | Store the admin password as a scrypt hash. |
-| `zerobin delete-paste [--quiet] PASTE...` | Delete pastes by ID or URL. |
+| `zerobin runserver` | Start the embedded web server. Flags: `--host`, `--port` (0-65535), `--config-dir`, `--data-dir`, `--debug/--no-debug`, `--server uvicorn`. |
+| `zerobin infos` | Print the generated admin URL and configured directories. Flags: `--config-dir`, `--data-dir`. |
+| `zerobin set-admin-password` | Prompt for the admin password twice with hidden input and store its scrypt hash. Flags: `--config-dir`, `--data-dir`. |
+| `zerobin delete-paste [--quiet] [--config-dir PATH] [--data-dir PATH] PASTE...` | Delete pastes by ID or URL. |
 | `zerobin clean-expired-pastes` | Delete expired pastes and empty paste directories. Flags: `--dry-run`, `--verbose`, `--config-dir`, `--data-dir`. |
+
+Use `zerobin --version` to print the installed version and `zerobin COMMAND --help` for details.
 
 The web app is ASGI-based (FastAPI) and runs on Uvicorn by default; `--server`
 only accepts `uvicorn`. For production you can serve the ASGI app directly

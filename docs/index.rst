@@ -3,8 +3,7 @@
 
 0bin is a client side encrypted pastebin that can run without a database.
 
-* Try it: `0bin.net <http://0bin.net>`_
-* Get the `source on github <https://github.com/sametmax/0bin>`_
+* Get the `source on github <https://github.com/Siddhesh-Agarwal/0bin>`_
 
 .. http://www.sensefulsolutions.com/2010/10/format-text-as-table.html
 

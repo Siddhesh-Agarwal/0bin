@@ -26,7 +26,7 @@
   <div id="app" :class="{ 'reader-mode-bg': readerMode}">
 
     <div :class="{'topnav': true, 'reader-mode': readerMode}" @mouseleave="openPreviousPastesMenu =false">
-      <a class="brand" href="/"><span>ø</span>bin<em>.net</em></a>
+      <a class="brand" href="/"><span>ø</span>bin</a>
       <span class="tagline">"A client side encrypted PasteBin"<br><span>All pastes are AES256 encrypted, we cannot know
           what you paste...</span>
       </span>

@@ -34,6 +34,7 @@ dependencies = [
     "jinja2>=3.1.6",
     "python-multipart>=0.0.34",
     "itsdangerous>=2.2.0",
+    "typer>=0.29",
 ]
 
 [dependency-groups]
@@ -47,8 +48,8 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Tygs/0bin"
-Source = "https://github.com/Tygs/0bin"
+Homepage = "https://github.com/Siddhesh-Agarwal/0bin"
+Source = "https://github.com/Siddhesh-Agarwal/0bin"
 
 [project.scripts]
 zerobin = "zerobin.cli:main"

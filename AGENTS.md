@@ -17,7 +17,7 @@
 
 ## Application wiring and quirks
 
-- CLI entrypoint is `zerobin.cli:main` (argparse). No arguments defaults to `runserver`; preserve subcommand and flag names. The runtime is ASGI (FastAPI) served by Uvicorn; `--server` only accepts `uvicorn` (default) and debug mode passes `zerobin.asgi:app` to Uvicorn's reloader. `zerobin.wsgi:app` is a compatibility alias.
+- CLI entrypoint is `zerobin.cli:main` (Typer). Commands are explicit; no arguments prints help. The runtime is ASGI (FastAPI) served by Uvicorn; `--server` only accepts `uvicorn` (default) and debug mode passes `zerobin.asgi:app` to Uvicorn's reloader. `zerobin.wsgi:app` is a compatibility alias.
 - `zerobin/routes.py` calls `ensure_app_context()` at import to build the module-level `app`. `get_app()` resolves the requested config/data dirs and rebuilds a fresh FastAPI app plus Starlette `SessionMiddleware` via `_build_app()`, so routes, `ADMIN_URL` (derived from the secret key), and the session secret follow the resolved dirs. Use `get_app()` rather than the module-level `app` when overriding dirs.
 - `zerobin.utils.settings` is a process-wide singleton (`SettingsContainer`). `ensure_app_context()` honours `ZEROBIN_DATA_DIR` / `ZEROBIN_CONFIG_DIR`; defaults come from `platformdirs`, and it sets `settings.CUSTOM_VIEWS_DIR`.
 - Templates are Jinja2 (`zerobin/views/*.tpl`, autoescape on) extending `base.tpl`. Block tags use `[% ... %]` and comments `[# ... #]` so Vue's `{% ... %}` interpolation in the same files stays untouched; `{{ ... }}` remains a server-side expression. The loader checks `settings.CUSTOM_VIEWS_DIR` before packaged views, so user custom views must be Jinja2.

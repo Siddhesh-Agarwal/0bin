@@ -120,14 +120,6 @@ def _build_app() -> FastAPI:  # noqa: PLR0915
     async def index() -> HTMLResponse:
         return render("home.tpl")
 
-    @app.get("/faq/", response_class=HTMLResponse)
-    async def faq() -> HTMLResponse:
-        return render("faq.tpl")
-
-    @app.get("/buy_bitcoin", response_class=HTMLResponse)
-    async def buy_bitcoin() -> HTMLResponse:
-        return render("buy_bitcoin.tpl")
-
     @app.get(admin_url, response_class=HTMLResponse)
     @app.post(admin_url, response_class=HTMLResponse)
     async def admin(request: Request) -> Response:
