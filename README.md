@@ -215,7 +215,7 @@ GitHub Actions.
 - Based on the [zerobin project](https://github.com/sebsauvage/ZeroBin/) by
   sebsauvage.
 - Licensed under the [WTFPL](http://en.wikipedia.org/wiki/WTFPL)
-  (see [LICENCE](LICENCE)).
+  (see [LICENSE](LICENSE)).
 - Uses [FastAPI](https://fastapi.tiangolo.com/),
   [Starlette](https://www.starlette.io/), [Pydantic](https://docs.pydantic.dev/),
   [Uvicorn](https://www.uvicorn.org/), [Jinja2](https://jinja.palletsprojects.com/),
@@ -223,3 +223,12 @@ GitHub Actions.
   and [filelock](https://github.com/tox-dev/filelock).
 - Client-side cryptography uses [SJCL](https://github.com/bitwiseshiftleft/sjcl);
   the UI is built with Vue 2 and google-code-prettify.
+
+## Credits
+
+This project is a fork of [ZeroBin](https://github.com/sebsauvage/ZeroBin/),
+originally created by [sebsauvage](https://github.com/sebsauvage).
+
+I have made modifications, improvements and additional contributions.
+
+The original project was released under the WTFPL.

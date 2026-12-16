@@ -8,7 +8,7 @@ version = "1.0.5"
 description = "A client side encrypted pastebin"
 readme = "README.md"
 license = "WTFPL"
-license-files = ["LICENCE"]
+license-files = ["LICENSE"]
 authors = [{ name = "Sam et Max", email = "lesametlemax@gmail.com" }]
 maintainers = [
     { name = "Siddhesh Agarwal", email = "siddhesh.agarwal@gmail.com" },
