@@ -1,7 +1,10 @@
 import re
 from datetime import datetime, timedelta
+from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from zerobin.paste import Paste
@@ -9,18 +12,18 @@ from zerobin.routes import ADMIN_LOGIN_URL, get_app
 from zerobin.utils import hash_password, settings
 
 
-def _app():
+def _app() -> TestClient:
     _, app = get_app()
     return TestClient(app, follow_redirects=False)
 
 
-def _csrf(html):
+def _csrf(html: str) -> str:
     match = re.search(r'name="csrf_token"\s+value="([^"]+)"', html)
     assert match, "csrf token missing from page"
     return match.group(1)
 
 
-def _create(app, **overrides):
+def _create(app: TestClient, **overrides: str) -> dict[str, Any]:
     form = {
         "content": '{"iv": "abc", "ct": "def"}',
         "expiration": "1_day",
@@ -28,12 +31,12 @@ def _create(app, **overrides):
         "btcTipAddress": "",
     }
     form.update(overrides)
-    data = app.post("/paste/create", data=form).json()
+    data: dict[str, Any] = app.post("/paste/create", data=form).json()
     assert data["status"] == "ok"
     return data
 
 
-def _login(app):
+def _login(app: TestClient) -> str:
     token = _csrf(app.get(ADMIN_LOGIN_URL).text)
     app.post(
         ADMIN_LOGIN_URL,
@@ -42,18 +45,18 @@ def _login(app):
     return _csrf(app.get(settings.ADMIN_URL).text)
 
 
-def test_create_read_delete_round_trip():
+def test_create_read_delete_round_trip() -> None:
     app = _app()
     data = _create(app)
 
-    assert app.get(f"/paste/{data['paste']}").status_code == 200
+    assert app.get(f"/paste/{data['paste']}").status_code == HTTPStatus.OK
 
     wrong_key = app.request(
         "DELETE",
         f"/paste/{data['paste']}",
         data={"owner_key": "wrong"},
     )
-    assert wrong_key.status_code == 403
+    assert wrong_key.status_code == HTTPStatus.FORBIDDEN
 
     deleted = app.request(
         "DELETE",
@@ -61,10 +64,10 @@ def test_create_read_delete_round_trip():
         data={"owner_key": data["owner_key"]},
     )
     assert deleted.json()["status"] == "ok"
-    assert app.get(f"/paste/{data['paste']}").status_code == 404
+    assert app.get(f"/paste/{data['paste']}").status_code == HTTPStatus.NOT_FOUND
 
 
-def test_create_rejects_unencrypted_payload():
+def test_create_rejects_unencrypted_payload() -> None:
     app = _app()
 
     response = app.post(
@@ -74,32 +77,32 @@ def test_create_rejects_unencrypted_payload():
     assert response.json()["status"] == "error"
 
 
-def test_paste_id_traversal_returns_404():
+def test_paste_id_traversal_returns_404() -> None:
     app = _app()
 
-    assert app.get("/paste/..%2F..%2Fetc%2Fpasswd").status_code == 404
+    assert app.get("/paste/..%2F..%2Fetc%2Fpasswd").status_code == HTTPStatus.NOT_FOUND
 
 
-def test_public_pages_render():
+def test_public_pages_render() -> None:
     app = _app()
 
     home = app.get("/")
-    assert home.status_code == 200
+    assert home.status_code == HTTPStatus.OK
     # Vue's {% ... %} delimiters must survive Jinja rendering untouched.
     assert "{% isUploading" in home.text
     assert "[%" not in home.text
 
     for path in ("/faq/", "/buy_bitcoin"):
-        assert app.get(path).status_code == 200
+        assert app.get(path).status_code == HTTPStatus.OK
 
 
-def test_admin_login_requires_csrf_token():
+def test_admin_login_requires_csrf_token() -> None:
     app = _app()
 
-    assert app.post(ADMIN_LOGIN_URL, data={"password": "pw"}).status_code == 403
+    assert app.post(ADMIN_LOGIN_URL, data={"password": "pw"}).status_code == HTTPStatus.FORBIDDEN
 
 
-def test_admin_login_logout_flow():
+def test_admin_login_logout_flow() -> None:
     settings.ADMIN_PASSWORD_FILE.write_bytes(hash_password("pw"))
     app = _app()
 
@@ -119,7 +122,7 @@ def test_admin_login_logout_flow():
     assert "Admin Panel" in admin.text
 
     admin_token = _csrf(admin.text)
-    assert app.post(settings.ADMIN_URL + "logout/", data={}).status_code == 403
+    assert app.post(settings.ADMIN_URL + "logout/", data={}).status_code == HTTPStatus.FORBIDDEN
     logout = app.post(
         settings.ADMIN_URL + "logout/",
         data={"csrf_token": admin_token},
@@ -127,7 +130,7 @@ def test_admin_login_logout_flow():
     assert logout.status_code in (302, 303)
 
 
-def test_admin_delete_requires_auth_and_csrf():
+def test_admin_delete_requires_auth_and_csrf() -> None:
     app = _app()
     data = _create(app)
 
@@ -136,7 +139,7 @@ def test_admin_delete_requires_auth_and_csrf():
     assert response.status_code in (302, 303)
 
 
-def test_admin_can_delete_paste_with_token():
+def test_admin_can_delete_paste_with_token() -> None:
     settings.ADMIN_PASSWORD_FILE.write_bytes(hash_password("pw"))
     app = _app()
     data = _create(app)
@@ -147,29 +150,29 @@ def test_admin_can_delete_paste_with_token():
     )
 
     assert "Paste deleted" in result.text
-    assert app.get(f"/paste/{data['paste']}").status_code == 404
+    assert app.get(f"/paste/{data['paste']}").status_code == HTTPStatus.NOT_FOUND
 
 
-def test_admin_delete_rejects_missing_or_wrong_csrf_token():
+def test_admin_delete_rejects_missing_or_wrong_csrf_token() -> None:
     settings.ADMIN_PASSWORD_FILE.write_bytes(hash_password("pw"))
     app = _app()
     data = _create(app)
     _login(app)
 
     assert (
-        app.post(settings.ADMIN_URL, data={"paste": data["paste"]}).status_code == 403
+        app.post(settings.ADMIN_URL, data={"paste": data["paste"]}).status_code == HTTPStatus.FORBIDDEN
     )
     assert (
         app.post(
             settings.ADMIN_URL,
             data={"paste": data["paste"], "csrf_token": "wrong"},
         ).status_code
-        == 403
+        == HTTPStatus.FORBIDDEN
     )
-    assert app.get(f"/paste/{data['paste']}").status_code == 200
+    assert app.get(f"/paste/{data['paste']}").status_code == HTTPStatus.OK
 
 
-def test_admin_csrf_token_is_bound_to_the_session():
+def test_admin_csrf_token_is_bound_to_the_session() -> None:
     settings.ADMIN_PASSWORD_FILE.write_bytes(hash_password("pw"))
     app_one = _app()
     app_two = _app()
@@ -182,11 +185,11 @@ def test_admin_csrf_token_is_bound_to_the_session():
         settings.ADMIN_URL,
         data={"paste": data["paste"], "csrf_token": token_two},
     )
-    assert response.status_code == 403
-    assert app_one.get(f"/paste/{data['paste']}").status_code == 200
+    assert response.status_code == HTTPStatus.FORBIDDEN
+    assert app_one.get(f"/paste/{data['paste']}").status_code == HTTPStatus.OK
 
 
-def test_stale_csrf_token_from_previous_session_is_rejected():
+def test_stale_csrf_token_from_previous_session_is_rejected() -> None:
     settings.ADMIN_PASSWORD_FILE.write_bytes(hash_password("pw"))
     old_client = _app()
     old_token = _csrf(old_client.get(ADMIN_LOGIN_URL).text)
@@ -199,10 +202,10 @@ def test_stale_csrf_token_from_previous_session_is_rejected():
         ADMIN_LOGIN_URL,
         data={"password": "pw", "csrf_token": old_token},
     )
-    assert response.status_code == 403
+    assert response.status_code == HTTPStatus.FORBIDDEN
 
 
-def test_sanitized_title_and_address_render_safely():
+def test_sanitized_title_and_address_render_safely() -> None:
     app = _app()
     data = _create(
         app,
@@ -217,13 +220,15 @@ def test_sanitized_title_and_address_render_safely():
     assert "hello" in page
 
 
-def _write_paste_file(uuid, expiration_line, content, metadata=""):
+def _write_paste_file(
+    uuid: str, expiration_line: str, content: str, metadata: str = ""
+) -> None:
     path = Path(Paste.get_path(uuid))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"{expiration_line}\n{content}\n{metadata}")
 
 
-def test_legacy_paste_without_metadata_line_renders():
+def test_legacy_paste_without_metadata_line_renders() -> None:
     app = _app()
     paste = Paste(
         content='{"iv": "abc", "ct": "def"}',
@@ -237,19 +242,19 @@ def test_legacy_paste_without_metadata_line_renders():
 
     resp = app.get(f"/paste/{paste.uuid}")
 
-    assert resp.status_code == 200
+    assert resp.status_code == HTTPStatus.OK
     assert "paste-content" in resp.text
 
 
-def test_burn_after_reading_paste_survives_redirect_window():
+def test_burn_after_reading_paste_survives_redirect_window() -> None:
     app = _app()
     data = _create(app, expiration="burn_after_reading")
 
-    assert app.get(f"/paste/{data['paste']}").status_code == 200
-    assert app.get(f"/paste/{data['paste']}").status_code == 200
+    assert app.get(f"/paste/{data['paste']}").status_code == HTTPStatus.OK
+    assert app.get(f"/paste/{data['paste']}").status_code == HTTPStatus.OK
 
 
-def test_old_burn_after_reading_paste_is_deleted_after_first_read():
+def test_old_burn_after_reading_paste_is_deleted_after_first_read() -> None:
     app = _app()
     paste = Paste(
         content='{"iv": "abc"}',
@@ -262,11 +267,11 @@ def test_old_burn_after_reading_paste_is_deleted_after_first_read():
         paste.content,
     )
 
-    assert app.get(f"/paste/{paste.uuid}").status_code == 200
-    assert app.get(f"/paste/{paste.uuid}").status_code == 404
+    assert app.get(f"/paste/{paste.uuid}").status_code == HTTPStatus.OK
+    assert app.get(f"/paste/{paste.uuid}").status_code == HTTPStatus.NOT_FOUND
 
 
-def test_session_cookie_is_httponly_and_samesite_lax_by_default():
+def test_session_cookie_is_httponly_and_samesite_lax_by_default() -> None:
     app = _app()
 
     cookie = app.get(ADMIN_LOGIN_URL).headers["set-cookie"].lower()
@@ -276,7 +281,7 @@ def test_session_cookie_is_httponly_and_samesite_lax_by_default():
     assert "secure" not in cookie
 
 
-def test_secure_cookie_can_be_enabled(monkeypatch):
+def test_secure_cookie_can_be_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ZEROBIN_SECURE_COOKIES", "true")
     _, app = get_app()
     client = TestClient(app, follow_redirects=False)
@@ -286,7 +291,9 @@ def test_secure_cookie_can_be_enabled(monkeypatch):
     assert "secure" in cookie
 
 
-def test_get_app_rebuilds_admin_routes_and_sessions_for_overrides(tmp_path):
+def test_get_app_rebuilds_admin_routes_and_sessions_for_overrides(
+    tmp_path: Path,
+) -> None:
     old_admin_url = settings.ADMIN_URL
     new_config = tmp_path / "new-config"
     new_data = tmp_path / "new-data"
@@ -295,8 +302,8 @@ def test_get_app_rebuilds_admin_routes_and_sessions_for_overrides(tmp_path):
     client = TestClient(app, follow_redirects=False)
 
     assert settings.ADMIN_URL != old_admin_url
-    assert client.get(settings.ADMIN_URL + "login/").status_code == 200
-    assert client.get(old_admin_url).status_code == 404
+    assert client.get(settings.ADMIN_URL + "login/").status_code == HTTPStatus.OK
+    assert client.get(old_admin_url).status_code == HTTPStatus.NOT_FOUND
 
     # Admin auth and paste storage resolve against the overridden dirs.
     settings.ADMIN_PASSWORD_FILE.write_bytes(hash_password("pw"))

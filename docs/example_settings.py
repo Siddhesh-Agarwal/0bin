@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 
 # import default settings value from src/default_settings.py
 # you can refer to this file if you forgot what

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from zerobin.utils import (
@@ -15,7 +17,7 @@ from zerobin.utils import (
     "value",
     ["y", "yes", "t", "true", "on", "1", " TRUE ", True],
 )
-def test_strtobool_truthy(value):
+def test_strtobool_truthy(value: object) -> None:
     assert strtobool(value) is True
 
 
@@ -23,23 +25,25 @@ def test_strtobool_truthy(value):
     "value",
     ["n", "no", "f", "false", "off", "0", " FALSE ", False],
 )
-def test_strtobool_falsy(value):
+def test_strtobool_falsy(value: object) -> None:
     assert strtobool(value) is False
 
 
-def test_strtobool_rejects_junk():
+def test_strtobool_rejects_junk() -> None:
     with pytest.raises(ValueError):
         strtobool("maybe")
 
 
-def test_password_round_trip():
+def test_password_round_trip() -> None:
     settings.ADMIN_PASSWORD_FILE.write_bytes(hash_password("s3cret"))
 
     assert check_password("s3cret") is True
     assert check_password("wrong") is False
 
 
-def test_ensure_app_context_creates_admin_password_placeholder(tmp_path):
+def test_ensure_app_context_creates_admin_password_placeholder(
+    tmp_path: Path,
+) -> None:
     config_dir = tmp_path / "fresh-config"
     data_dir = tmp_path / "fresh-data"
 
@@ -49,14 +53,14 @@ def test_ensure_app_context_creates_admin_password_placeholder(tmp_path):
     assert (config_dir / "admin_password").is_file()
 
 
-def test_ensure_app_context_is_idempotent_for_secret_key():
+def test_ensure_app_context_is_idempotent_for_secret_key() -> None:
     first = settings.SECRET_KEY
     ensure_app_context(data_dir=settings.DATA_DIR, config_dir=settings.CONFIG_DIR)
 
     assert settings.SECRET_KEY == first
 
 
-def test_csrf_helpers_round_trip():
+def test_csrf_helpers_round_trip() -> None:
     session = {}
 
     token = get_csrf_token(session)
@@ -69,12 +73,12 @@ def test_csrf_helpers_round_trip():
     assert check_csrf(session, None) is False
 
 
-class _DictSession(dict):
-    def save(self):
+class _DictSession(dict[str, object]):
+    def save(self) -> None:
         self.saved = True
 
 
-def test_csrf_token_saves_session_when_save_is_available():
+def test_csrf_token_saves_session_when_save_is_available() -> None:
     session = _DictSession()
 
     get_csrf_token(session)

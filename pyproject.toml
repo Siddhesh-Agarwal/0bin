@@ -9,43 +9,41 @@ description = "A client side encrypted pastebin"
 readme = "README.md"
 license = "WTFPL"
 license-files = ["LICENCE"]
-authors = [
-  { name = "Sam et Max", email = "lesametlemax@gmail.com" },
-]
+authors = [{ name = "Sam et Max", email = "lesametlemax@gmail.com" }]
 maintainers = [
-  { name = "Siddhesh Agarwal", email = "siddhesh.agarwal@gmail.com" },
+    { name = "Siddhesh Agarwal", email = "siddhesh.agarwal@gmail.com" },
 ]
 keywords = ["pastebin", "encryption"]
 requires-python = ">=3.11"
 classifiers = [
-  "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.11",
-  "Programming Language :: Python :: 3.12",
-  "Programming Language :: Python :: 3.13",
-  "Programming Language :: Python :: 3.14",
-  "Framework :: FastAPI",
-  "Topic :: Internet :: WWW/HTTP",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Framework :: FastAPI",
+    "Topic :: Internet :: WWW/HTTP",
 ]
 dependencies = [
-  "platformdirs>=4.0",
-  "nh3>=0.3.8",
-  "filelock>=3.13",
-  "fastapi>=0.168.1",
-  "uvicorn>=0.57.0",
-  "jinja2>=3.1.6",
-  "python-multipart>=0.0.34",
-  "itsdangerous>=2.2.0",
+    "platformdirs>=4.0",
+    "nh3>=0.3.8",
+    "filelock>=3.13",
+    "fastapi>=0.168.1",
+    "uvicorn>=0.57.0",
+    "jinja2>=3.1.6",
+    "python-multipart>=0.0.34",
+    "itsdangerous>=2.2.0",
 ]
 
 [dependency-groups]
 dev = [
-  "pytest>=8.0",
-  "doit>=0.37",
-  "twine>=7.0",
-  "ruff>=0.6",
-  "pip-audit>=2.7",
-  "httpx2>=2.18.1",
+    "pytest>=8.0",
+    "doit>=0.37",
+    "twine>=7.0",
+    "ruff>=0.6",
+    "pip-audit>=2.7",
+    "httpx2>=2.18.1",
 ]
 
 [project.urls]
@@ -68,10 +66,21 @@ line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I"]
-ignore = [
-  "E501",
+select = [
+    "FAST",
+    "ANN",
+    "E",
+    "F",
+    "W",
+    "I",
+    "N",
+    "PERF",
+    "PL",
+    "UP",
+    "FURB",
+    "RUF",
 ]
+ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]

@@ -4,10 +4,12 @@ import pytest
 from zerobin.cli import build_parser, main
 
 
-def test_no_arguments_dispatches_to_runserver(monkeypatch):
-    seen = {}
+def test_no_arguments_dispatches_to_runserver(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: dict[str, object] = {}
 
-    def fake_runserver(**kwargs):
+    def fake_runserver(**kwargs: object) -> None:
         seen.update(kwargs)
 
     monkeypatch.setattr("zerobin.cli.runserver", fake_runserver)
@@ -17,7 +19,7 @@ def test_no_arguments_dispatches_to_runserver(monkeypatch):
     assert seen["server"] == "uvicorn"
 
 
-def test_runserver_flags_are_preserved():
+def test_runserver_flags_are_preserved() -> None:
     args = build_parser().parse_args(
         [
             "runserver",
@@ -44,7 +46,7 @@ def test_runserver_flags_are_preserved():
     assert args.server == "uvicorn"
 
 
-def test_runserver_defaults():
+def test_runserver_defaults() -> None:
     args = build_parser().parse_args(["runserver"])
 
     assert args.host == ""
@@ -54,19 +56,19 @@ def test_runserver_defaults():
     assert args.version is False
 
 
-def test_version_flag_is_available():
+def test_version_flag_is_available() -> None:
     args = build_parser().parse_args(["runserver", "--version"])
     assert args.version is True
 
 
-def test_delete_paste_accepts_multiple_ids_and_quiet():
+def test_delete_paste_accepts_multiple_ids_and_quiet() -> None:
     args = build_parser().parse_args(["delete-paste", "--quiet", "abc", "def"])
 
     assert args.pastes == ["abc", "def"]
     assert args.quiet is True
 
 
-def test_clean_expired_pastes_flags():
+def test_clean_expired_pastes_flags() -> None:
     args = build_parser().parse_args(
         ["clean-expired-pastes", "--dry-run", "--verbose", "--data-dir", "/d"]
     )
@@ -76,13 +78,15 @@ def test_clean_expired_pastes_flags():
     assert args.data_dir == "/d"
 
 
-def test_set_admin_password_positional():
+def test_set_admin_password_positional() -> None:
     args = build_parser().parse_args(["set-admin-password", "hunter2"])
     assert args.password == "hunter2"
 
 
-def test_unknown_subcommand_defaults_to_runserver(monkeypatch):
-    seen = {}
+def test_unknown_subcommand_defaults_to_runserver(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: dict[str, object] = {}
 
     monkeypatch.setattr("zerobin.cli.runserver", lambda **kw: seen.update(kw))
     main(["--host", "1.2.3.4"])
@@ -94,5 +98,5 @@ def test_unknown_subcommand_defaults_to_runserver(monkeypatch):
     "argv",
     [["infos"], ["runserver"], ["delete-paste", "x"], ["clean-expired-pastes"]],
 )
-def test_subcommands_parse(argv):
+def test_subcommands_parse(argv: list[str]) -> None:
     assert build_parser().parse_args(argv).command is not None

@@ -7,11 +7,23 @@ from zerobin.paste import Paste
 from zerobin.utils import settings
 
 
-def _make_paste(content='{"iv": "abc", "ct": "def"}', **kwargs):
-    return Paste(content=content, uuid_length=settings.PASTE_ID_LENGTH, **kwargs)
+def _make_paste(
+    content: str = '{"iv": "abc", "ct": "def"}',
+    *,
+    expiration: str | dt.datetime | None = None,
+    title: str = "",
+    btc_tip_address: str = "",
+) -> Paste:
+    return Paste(
+        content=content,
+        uuid_length=settings.PASTE_ID_LENGTH,
+        expiration=expiration,
+        title=title,
+        btc_tip_address=btc_tip_address,
+    )
 
 
-def test_save_and_load_round_trip():
+def test_save_and_load_round_trip() -> None:
     paste = _make_paste(expiration="1_day", title="hello", btc_tip_address="bc1qxyz")
     paste.save()
 
@@ -23,7 +35,7 @@ def test_save_and_load_round_trip():
     assert loaded.expiration == paste.expiration
 
 
-def test_title_and_address_are_stripped_of_html():
+def test_title_and_address_are_stripped_of_html() -> None:
     paste = _make_paste(
         title="<script>alert(1)</script>safe",
         btc_tip_address="<b>bc1q</b>",
@@ -38,17 +50,17 @@ def test_title_and_address_are_stripped_of_html():
     "bad_id",
     ["../etc/passwd", "a/b", "..", "abc", "", "x" * 65, "abc.def", "abcd\n"],
 )
-def test_get_path_rejects_unsafe_ids(bad_id):
+def test_get_path_rejects_unsafe_ids(bad_id: str) -> None:
     with pytest.raises(ValueError):
         Paste.get_path(bad_id)
 
 
-def test_get_path_accepts_generated_ids():
+def test_get_path_accepts_generated_ids() -> None:
     paste = _make_paste()
     assert Paste.get_path(paste.uuid).endswith(paste.uuid)
 
 
-def test_legacy_naive_local_timestamp_is_interpreted_as_local_time():
+def test_legacy_naive_local_timestamp_is_interpreted_as_local_time() -> None:
     paste = _make_paste()
     paste_path = Path(Paste.get_path(paste.uuid))
     paste_path.parent.mkdir(parents=True, exist_ok=True)
@@ -59,13 +71,13 @@ def test_legacy_naive_local_timestamp_is_interpreted_as_local_time():
 
     assert loaded.expiration.tzinfo is not None
     assert loaded.expiration.astimezone(
-        dt.timezone.utc
+        dt.UTC
     ).timestamp() == pytest.approx(
-        dt.datetime(2020, 1, 1).astimezone().astimezone(dt.timezone.utc).timestamp()
+        dt.datetime(2020, 1, 1).astimezone().astimezone(dt.UTC).timestamp()
     )
 
 
-def test_burn_after_reading_keeps_the_creation_stamp():
+def test_burn_after_reading_keeps_the_creation_stamp() -> None:
     paste = _make_paste(expiration="burn_after_reading")
     paste.save()
 
@@ -75,15 +87,15 @@ def test_burn_after_reading_keeps_the_creation_stamp():
     assert loaded.has_expired is False
 
 
-def test_expired_paste_reports_expiry():
+def test_expired_paste_reports_expiry() -> None:
     paste = _make_paste()
-    paste.expiration = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=1)
+    paste.expiration = dt.datetime.now(dt.UTC) - dt.timedelta(seconds=1)
     paste.save()
 
     assert Paste.load(paste.uuid).has_expired is True
 
 
-def test_counter_increments_under_lock():
+def test_counter_increments_under_lock() -> None:
     _make_paste().increment_counter()
     _make_paste().increment_counter()
 

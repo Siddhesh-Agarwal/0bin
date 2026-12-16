@@ -1,8 +1,10 @@
 import re
 import subprocess
 import sys
+from collections.abc import Iterator, Sequence
 from fnmatch import fnmatch
 from pathlib import Path
+from typing import Any
 
 from doit.tools import PythonInteractiveAction
 
@@ -23,13 +25,16 @@ DOIT_CONFIG = {
 }
 
 
-def git(*args, **kwargs):
+def git(*args: str, **kwargs: object) -> str:
     return subprocess.check_output(
         ["git", *args], stderr=subprocess.STDOUT, universal_newlines=True,
     ).rstrip("\n")
 
 
-def source_files(extensions=None, exclude=()):
+def source_files(
+    extensions: Sequence[str] | None = None,
+    exclude: Sequence[str] = (),
+) -> Iterator[Path]:
     exclude_filter = ["*.pyc", ".*"]
     exclude_filter.extend(exclude)
     extensions = extensions or [".*"]
@@ -42,7 +47,7 @@ def source_files(extensions=None, exclude=()):
                 yield file
 
 
-def task_compress():
+def task_compress() -> dict[str, Any]:
     main_js = str(SOURCE_DIR / "static/js/main.min.js")
     main_css = str(SOURCE_DIR / "static/css/style.min.css")
     return {
@@ -54,7 +59,7 @@ def task_compress():
     }
 
 
-def task_build():
+def task_build() -> dict[str, Any]:
 
     return {
         "targets": [DIST_DIR / f"zerobin-{ZEROBIN_VERSION}-py3-none-any.whl"],
@@ -64,7 +69,7 @@ def task_build():
     }
 
 
-def task_publish_to_pypi():
+def task_publish_to_pypi() -> dict[str, Any]:
 
     return {
         "task_dep": ["build"],
@@ -72,14 +77,14 @@ def task_publish_to_pypi():
     }
 
 
-def task_build_pyz():
+def task_build_pyz() -> dict[str, Any]:
     return {
         "actions": ["shiv zerobin -o dist/zerobin.pyz -c zerobin"],
     }
 
 
-def task_bump_version():
-    def bump():
+def task_bump_version() -> dict[str, Any]:
+    def bump() -> None:
 
         if git("branch", "--show-current") != "master":
             sys.exit("You must be on the branch master to do that")
@@ -140,5 +145,5 @@ def task_bump_version():
     }
 
 
-def task_release_to_pypi():
+def task_release_to_pypi() -> dict[str, Any]:
     return {"task_dep": ["bump_version", "publish_to_pypi"], "actions": []}

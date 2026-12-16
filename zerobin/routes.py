@@ -3,7 +3,9 @@
 """
 
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+from typing import Any
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
@@ -17,6 +19,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from zerobin import ROOT_DIR, __version__
 from zerobin.paste import Paste
 from zerobin.utils import (
+    SettingsContainer,
     SettingsValidationError,
     check_csrf,
     check_password,
@@ -29,15 +32,16 @@ from zerobin.utils import (
 ensure_app_context()
 
 
-GLOBAL_CONTEXT = {
+GLOBAL_CONTEXT: dict[str, Any] = {
     "settings": settings,
     "VERSION": __version__,
     "pastes_count": Paste.get_pastes_count(),
-    "refresh_counter": datetime.now(timezone.utc),
+    "refresh_counter": datetime.now(UTC),
 }
 
 
-ADMIN_LOGIN_URL = settings.ADMIN_URL + "login/"
+ADMIN_LOGIN_URL: str = settings.ADMIN_URL + "login/"
+MIN_PASTE_ID_LENGTH = 4
 
 
 class PasteCreateData(BaseModel):
@@ -72,7 +76,7 @@ class PasteDeleted(BaseModel):
     message: str
 
 
-def _build_templates():
+def _build_templates() -> Environment:
     loader = FileSystemLoader(
         [
             str(settings.CUSTOM_VIEWS_DIR),
@@ -89,14 +93,14 @@ def _build_templates():
     )
 
 
-def _build_app():
+def _build_app() -> FastAPI:  # noqa: PLR0915
     """Build the FastAPI app and session middleware for the current settings.
 
     Routes (including the admin URL derived from the secret key) and the
     session secret are bound when the app is built, so ``get_app()`` must build
     a fresh app after ``ensure_app_context()`` has resolved config/data dirs.
     """
-    global ADMIN_LOGIN_URL
+    global ADMIN_LOGIN_URL  # noqa: PLW0603
 
     admin_url = settings.ADMIN_URL
     ADMIN_LOGIN_URL = admin_url + "login/"
@@ -105,7 +109,7 @@ def _build_app():
 
     app = FastAPI(title="0bin", docs_url=None, redoc_url=None, openapi_url=None)
 
-    def render(name, status_code=200, **extra):
+    def render(name: str, status_code: int = 200, **extra: object) -> HTMLResponse:
         template = templates.get_template(name)
         return HTMLResponse(
             template.render(**GLOBAL_CONTEXT, **extra),
@@ -113,20 +117,20 @@ def _build_app():
         )
 
     @app.get("/", response_class=HTMLResponse)
-    async def index():
+    async def index() -> HTMLResponse:
         return render("home.tpl")
 
     @app.get("/faq/", response_class=HTMLResponse)
-    async def faq():
+    async def faq() -> HTMLResponse:
         return render("faq.tpl")
 
     @app.get("/buy_bitcoin", response_class=HTMLResponse)
-    async def buy_bitcoin():
+    async def buy_bitcoin() -> HTMLResponse:
         return render("buy_bitcoin.tpl")
 
     @app.get(admin_url, response_class=HTMLResponse)
     @app.post(admin_url, response_class=HTMLResponse)
-    async def admin(request: Request):
+    async def admin(request: Request) -> Response:
         session = request.session
         if not session or not session.get("is_authenticated"):
             return RedirectResponse(admin_login_url, status_code=303)
@@ -139,6 +143,8 @@ def _build_app():
             paste_id = form.get("paste", "")
             if paste_id:
                 try:
+                    if not isinstance(paste_id, str):
+                        raise TypeError("Invalid paste id")
                     if "/paste/" in paste_id:
                         paste_id = urlparse(paste_id).path.split("/paste/")[-1]
                     paste = Paste.load(paste_id)
@@ -167,7 +173,7 @@ def _build_app():
 
     @app.get(admin_login_url, response_class=HTMLResponse)
     @app.post(admin_login_url, response_class=HTMLResponse)
-    async def login(request: Request):
+    async def login(request: Request) -> Response:
         session = request.session
 
         if request.method == "POST":
@@ -177,7 +183,7 @@ def _build_app():
 
             password = form.get("password")
             if password:
-                if not check_password(password):
+                if not isinstance(password, str) or not check_password(password):
                     return render(
                         "login.tpl",
                         status="error",
@@ -196,7 +202,7 @@ def _build_app():
         )
 
     @app.post(admin_url + "logout/")
-    async def logout(request: Request):
+    async def logout(request: Request) -> Response:
         session = request.session
         form = await request.form()
         if not check_csrf(session, form.get("csrf_token")):
@@ -205,17 +211,28 @@ def _build_app():
         return RedirectResponse("/", status_code=303)
 
     @app.post("/paste/create", response_model=PasteCreated | PasteError)
-    async def create_paste(request: Request):
+    async def create_paste(request: Request) -> PasteCreated | PasteError:
         form = await request.form()
+        content = form.get("content", "")
+        expiration = form.get("expiration", "burn_after_reading")
+        title = form.get("title", "")
+        btc_tip_address = form.get("btcTipAddress", "")
+        if not (
+            isinstance(content, str)
+            and isinstance(expiration, str)
+            and isinstance(title, str)
+            and isinstance(btc_tip_address, str)
+        ):
+            return PasteError(message="Wrong data payload.")
         try:
             data = PasteCreateData(
-                content=form.get("content", ""),
-                expiration=form.get("expiration", "burn_after_reading"),
-                title=form.get("title", ""),
-                btcTipAddress=form.get("btcTipAddress", ""),
+                content=content,
+                expiration=expiration,
+                title=title,
+                btcTipAddress=btc_tip_address,
             )
         except ValidationError:
-            return {"status": "error", "message": "Wrong data payload."}
+            return PasteError(message="Wrong data payload.")
 
         paste = Paste(
             expiration=data.expiration,
@@ -231,7 +248,7 @@ def _build_app():
 
             paste.increment_counter()
 
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             timeout = GLOBAL_CONTEXT["refresh_counter"] + timedelta(
                 seconds=settings.REFRESH_COUNTER
             )
@@ -239,36 +256,39 @@ def _build_app():
                 GLOBAL_CONTEXT["pastes_count"] = Paste.get_pastes_count()
                 GLOBAL_CONTEXT["refresh_counter"] = now
 
-        return {
-            "status": "ok",
-            "paste": paste.uuid,
-            "owner_key": paste.owner_key,
-        }
+        return PasteCreated(
+            status="ok",
+            paste=paste.uuid,
+            owner_key=paste.owner_key,
+        )
 
     @app.get("/paste/{paste_id}", response_class=HTMLResponse)
-    async def display_paste(paste_id: str):
-        now = datetime.now(timezone.utc)
+    async def display_paste(paste_id: str) -> HTMLResponse:
+        now = datetime.now(UTC)
         keep_alive = False
         try:
             paste = Paste.load(paste_id)
             # Delete the paste if it expired:
-            if not isinstance(paste.expiration, datetime):
+            if isinstance(paste.expiration, datetime):
+                if paste.expiration < now:
+                    paste.delete()
+                    raise ValueError()
+            elif isinstance(paste.expiration, str):
                 # burn_after_reading contains the paste creation date
                 # if this read appends 10 seconds after the creation date
                 # we don't delete the paste because it means it's the redirection
                 # to the paste that happens during the paste creation
                 try:
-                    keep_alive = paste.expiration.split("#")[1]
-                    keep_alive = Paste.parse_expiration(keep_alive)
-                    keep_alive = now < keep_alive + timedelta(seconds=10)
+                    stamp = paste.expiration.split("#")[1]
+                    keep_alive = now < Paste.parse_expiration(stamp) + timedelta(
+                        seconds=10
+                    )
                 except IndexError:
                     keep_alive = False
                 if not keep_alive:
                     paste.delete()
-
-            elif paste.expiration < now:
+            else:
                 paste.delete()
-                raise ValueError()
 
         except (TypeError, ValueError):
             raise HTTPException(status_code=404)
@@ -276,7 +296,7 @@ def _build_app():
         return render("paste.tpl", paste=paste, keep_alive=keep_alive)
 
     @app.delete("/paste/{paste_id}", response_model=PasteDeleted)
-    async def delete_paste(paste_id: str, request: Request):
+    async def delete_paste(paste_id: str, request: Request) -> PasteDeleted | Response:
         try:
             paste = Paste.load(paste_id)
         except (TypeError, ValueError):
@@ -288,10 +308,7 @@ def _build_app():
 
         paste.delete()
 
-        return {
-            "status": "ok",
-            "message": "Paste deleted",
-        }
+        return PasteDeleted(status="ok", message="Paste deleted")
 
     app.mount(
         "/static",
@@ -300,9 +317,11 @@ def _build_app():
     )
 
     @app.exception_handler(StarletteHTTPException)
-    async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-        if exc.status_code == 404:
-            return render("404.tpl", status_code=404)
+    async def http_exception_handler(
+        request: Request, exc: StarletteHTTPException
+    ) -> Response:
+        if exc.status_code == HTTPStatus.NOT_FOUND:
+            return render("404.tpl", status_code=HTTPStatus.NOT_FOUND)
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
     app.add_middleware(
@@ -317,7 +336,11 @@ def _build_app():
     return app
 
 
-def get_app(debug=None, config_dir="", data_dir=""):
+def get_app(
+    debug: bool | None = None,
+    config_dir: str | os.PathLike[str] | None = "",
+    data_dir: str | os.PathLike[str] | None = "",
+) -> tuple[SettingsContainer, FastAPI]:
     """
         Return a tuple (settings, app) configured using passed
         parameters and/or a setting file.
@@ -346,8 +369,10 @@ def get_app(debug=None, config_dir="", data_dir=""):
         os.environ.get("ZEROBIN_PASTE_ID_LENGTH", settings.PASTE_ID_LENGTH)
     )
 
-    if settings.PASTE_ID_LENGTH < 4:
-        raise SettingsValidationError("PASTE_ID_LENGTH cannot be lower than 4")
+    if settings.PASTE_ID_LENGTH < MIN_PASTE_ID_LENGTH:
+        raise SettingsValidationError(
+            f"PASTE_ID_LENGTH cannot be lower than {MIN_PASTE_ID_LENGTH}"
+        )
 
     return settings, _build_app()
 

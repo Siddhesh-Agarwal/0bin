@@ -10,6 +10,7 @@ import atexit
 import os
 import shutil
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 _SESSION_ROOT = Path(tempfile.mkdtemp(prefix="zerobin-tests-"))
@@ -21,13 +22,14 @@ os.environ["ZEROBIN_CONFIG_DIR"] = str(_SESSION_ROOT / "config")
 import pytest  # noqa: E402
 
 from zerobin import utils  # noqa: E402
+from zerobin.paste import Paste  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def fresh_settings(tmp_path, monkeypatch):
+def fresh_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
     """Reset the settings singleton, keep the config dir, isolate paste data."""
-    from zerobin.paste import Paste
-
     utils.SettingsContainer._instance = None
     Paste.DIR_CACHE.clear()
     monkeypatch.setenv("ZEROBIN_DATA_DIR", str(tmp_path / "data"))

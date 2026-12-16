@@ -3,7 +3,9 @@ import hashlib
 import json
 import os
 import re
-from datetime import datetime, timedelta, timezone
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any, ClassVar, Self
 
 import nh3
 from filelock import FileLock
@@ -12,48 +14,54 @@ from zerobin.utils import settings
 
 PASTE_ID_RE = re.compile(r"[A-Za-z0-9+_-]{4,64}")
 
+SECONDS_PER_MINUTE = 60
+SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE
+SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR
 
-class Paste(object):
+
+class Paste:
     """
         A paste object to deal with the file opening/parsing/saving and the
         calculation of the expiration date.
     """
 
-    DIR_CACHE: set = set()
+    DIR_CACHE: ClassVar[set[str | tuple[str, str]]] = set()
 
-    DURATIONS = {
+    DURATIONS: ClassVar[dict[str, int]] = {
         "1_day": 24 * 3600,
         "1_month": 30 * 24 * 3600,
         "never": 365 * 24 * 3600 * 100,
     }
 
-    def __init__(
+    def __init__(  # noqa: PLR0913, PLR0917
         self,
-        uuid=None,
-        uuid_length=None,
-        content=None,
-        expiration=None,
-        title="",
-        btc_tip_address="",
-    ):
+        uuid: str | None = None,
+        uuid_length: int | None = None,
+        content: str | None = None,
+        expiration: str | datetime | None = None,
+        title: str = "",
+        btc_tip_address: str = "",
+    ) -> None:
 
-        self.content = content
-        self.expiration = self.get_expiration(expiration)
-        self.title = nh3.clean(title, tags=set())[:60]
-        self.btc_tip_address = nh3.clean(btc_tip_address, tags=set())[:50]
+        self.content: str = content or ""
+        self.expiration: str | datetime | None = self.get_expiration(expiration)
+        self.title: str = nh3.clean(title, tags=set())[:60]
+        self.btc_tip_address: str = nh3.clean(btc_tip_address, tags=set())[:50]
 
         if not uuid:
             # generate the uuid from the decoded content by hashing it
             # and turning it into base64, with some characters strippped
-            uuid = hashlib.sha1(self.content.encode("utf8"))
-            uuid = base64.b64encode(uuid.digest()).decode()
+            uuid_bytes = hashlib.sha1(self.content.encode("utf8"))
+            uuid = base64.b64encode(uuid_bytes.digest()).decode()
             uuid = uuid.rstrip("=\n").replace("/", "-")
 
             if uuid_length:
                 uuid = uuid[:uuid_length]
-        self.uuid = uuid
+        self.uuid: str = uuid
 
-    def get_expiration(self, expiration):
+    def get_expiration(
+        self, expiration: str | datetime | None
+    ) -> datetime | str | None:
         """
             Return a date at which the Paste will expire
             or if it should be destroyed after first reading.
@@ -62,15 +70,14 @@ class Paste(object):
             if it's burn_after_reading
         """
 
-        try:
-            return datetime.now(timezone.utc) + timedelta(
+        if isinstance(expiration, str) and expiration in self.DURATIONS:
+            return datetime.now(UTC) + timedelta(
                 seconds=self.DURATIONS[expiration]
             )
-        except KeyError:
-            return expiration
+        return expiration
 
     @classmethod
-    def build_path(cls, *dirs):
+    def build_path(cls, *dirs: str) -> str:
         """
             Generic static content path builder. Return a path to
             a location in the static content file dir.
@@ -78,7 +85,7 @@ class Paste(object):
         return os.path.join(settings.PASTE_FILES_ROOT, *dirs)
 
     @classmethod
-    def get_path(cls, uuid):
+    def get_path(cls, uuid: str) -> str:
         """
             Return the file path of a paste given uuid.
 
@@ -90,14 +97,14 @@ class Paste(object):
         return cls.build_path(uuid[:2], uuid[2:4], uuid)
 
     @property
-    def path(self):
+    def path(self) -> str:
         """
             Return the file path for this path. Use get_path().
         """
         return self.get_path(self.uuid)
 
     @property
-    def owner_key(self):
+    def owner_key(self) -> str:
         """
             Return a key that gives you admin rights on this paste
         """
@@ -105,7 +112,7 @@ class Paste(object):
         return hashlib.sha256(payload).hexdigest()
 
     @staticmethod
-    def parse_expiration(value):
+    def parse_expiration(value: str) -> datetime:
         """
             Parse a stored expiration timestamp.
 
@@ -119,7 +126,7 @@ class Paste(object):
         return parsed
 
     @classmethod
-    def load_from_file(cls, path):
+    def load_from_file(cls, path: str | os.PathLike[str]) -> "Paste":
         """
             Return an instance of the paste object with the content of the
             given file.
@@ -127,19 +134,22 @@ class Paste(object):
         try:
             with open(path) as paste:
                 uuid = os.path.basename(path)
-                expiration = next(paste).strip()
+                stored_expiration = next(paste).strip()
                 content = next(paste).strip()
                 try:
-                    metadata = json.loads(next(paste).strip())
+                    metadata: dict[str, Any] = json.loads(next(paste).strip())
                 except (StopIteration, json.decoder.JSONDecodeError):
                     metadata = {}
-                if "burn_after_reading" not in expiration:
-                    expiration = cls.parse_expiration(expiration)
+                expiration: str | datetime
+                if "burn_after_reading" not in stored_expiration:
+                    expiration = cls.parse_expiration(stored_expiration)
+                else:
+                    expiration = stored_expiration
 
         except StopIteration:
-            raise TypeError("File %s is malformed" % path)
-        except (IOError, OSError):
-            raise ValueError("Can not open paste from file %s" % path)
+            raise TypeError(f"File {path} is malformed")
+        except OSError:
+            raise ValueError(f"Can not open paste from file {path}")
 
         return Paste(
             uuid=uuid,
@@ -150,14 +160,14 @@ class Paste(object):
         )
 
     @classmethod
-    def load(cls, uuid):
+    def load(cls, uuid: str) -> "Paste":
         """
             Return an instance of the paste object with the content of the
             file matching this uuid. Use load_from_file() and get_path()
         """
         return cls.load_from_file(cls.get_path(uuid))
 
-    def increment_counter(self):
+    def increment_counter(self) -> None:
         """
             Increment pastes counter.
 
@@ -169,16 +179,16 @@ class Paste(object):
         with FileLock(counter_file + ".lock"):
             # Read the value from the counter
             try:
-                with open(counter_file, "r") as fcounter:
+                with open(counter_file) as fcounter:
                     counter_value = int(fcounter.read(50)) + 1
-            except (ValueError, IOError, OSError):
+            except (ValueError, OSError):
                 counter_value = 1
 
             # write new value to counter
             with open(counter_file, "w") as fcounter:
                 fcounter.write(str(counter_value))
 
-    def save(self):
+    def save(self) -> Self:
         """
             Save the content of this paste to a file.
         """
@@ -209,7 +219,7 @@ class Paste(object):
         # a quick period of time where you can redirect to the page without
         # deleting the paste
         if "burn_after_reading" == self.expiration:
-            expiration = self.expiration + "#%s" % datetime.now(timezone.utc)  # TODO: use UTC dates
+            expiration = f"{self.expiration}#{datetime.now(UTC)}"
         else:
             expiration = str(self.expiration)
 
@@ -227,7 +237,7 @@ class Paste(object):
         return self
 
     @classmethod
-    def get_pastes_count(cls):
+    def get_pastes_count(cls) -> str:
         """
             Return the number of created pastes.
             (must have option DISPLAY_COUNTER enabled for the pastes to be
@@ -236,47 +246,49 @@ class Paste(object):
         counter_file = os.path.join(settings.PASTE_FILES_ROOT, "counter")
         try:
             count = int(open(counter_file).read(50))
-        except (IOError, OSError):
+        except OSError:
             count = 0
-        return "{0:,}".format(count)
+        return f"{count:,}"
 
     @property
-    def humanized_expiration(self):
+    def humanized_expiration(self) -> str | None:
         """
             Return the expiration date in a human friendly format.
 
             In 3 minutes, or in 3 days or the 23/01/2102
         """
         try:
-            expiration = self.expiration - datetime.now(timezone.utc)
+            expiration = self.expiration - datetime.now(UTC)
             # in_seconds doesn't exist in python 2.6
             expiration = expiration.days * 24 * 60 * 60 + expiration.seconds
 
         except TypeError:
             return None
 
-        if expiration < 60:
-            return "in %s s" % expiration
+        if expiration < SECONDS_PER_MINUTE:
+            return f"in {expiration} s"
 
-        if expiration < 60 * 60:
-            return "in %s m" % int(expiration / 60)
+        if expiration < SECONDS_PER_HOUR:
+            return f"in {int(expiration / SECONDS_PER_MINUTE)} m"
 
-        if expiration < 60 * 60 * 24:
-            return "in %s h" % int(expiration / (60 * 60))
+        if expiration < SECONDS_PER_DAY:
+            return f"in {int(expiration / SECONDS_PER_HOUR)} h"
 
-        if expiration < 60 * 60 * 24 * 10:
-            return "in %s days(s)" % int(expiration / (60 * 60 * 24))
+        if expiration < SECONDS_PER_DAY * 10:
+            return f"in {int(expiration / SECONDS_PER_DAY)} days(s)"
 
-        return "the %s" % self.expiration.strftime("%m/%d/%Y")
+        return f"the {self.expiration.strftime('%m/%d/%Y')}"
 
-    def delete(self):
+    def delete(self) -> None:
         """
             Delete the paste file.
         """
         os.remove(self.path)
 
     @classmethod
-    def iter_all(cls, on_error=lambda e: e):
+    def iter_all(
+        cls, on_error: Callable[[Exception], object] = lambda e: e
+    ) -> Iterator["Paste"]:
         for p in settings.PASTE_FILES_ROOT.rglob("*"):
             if p.is_file() and "counter" not in str(p):
                 try:
@@ -285,8 +297,8 @@ class Paste(object):
                     on_error(e)
 
     @property
-    def has_expired(self):
+    def has_expired(self) -> bool:
         try:
-            return self.expiration < datetime.now(timezone.utc)
+            return self.expiration < datetime.now(UTC)
         except TypeError:
             return False

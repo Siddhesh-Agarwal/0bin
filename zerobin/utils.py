@@ -2,8 +2,11 @@ import hashlib
 import hmac
 import os
 import secrets
+from collections.abc import Mapping, MutableMapping
 from pathlib import Path
 from runpy import run_path
+from types import ModuleType
+from typing import Any, ClassVar, Self
 
 from platformdirs import user_config_dir, user_data_dir
 
@@ -15,7 +18,7 @@ class SettingsValidationError(Exception):
     pass
 
 
-def strtobool(value):
+def strtobool(value: object) -> bool:
     """Convert a human readable truth value to ``True``/``False``.
 
     Drop-in replacement for the :func:`distutils.util.strtobool` helper that
@@ -31,21 +34,21 @@ def strtobool(value):
     raise ValueError(f"invalid truth value {value!r}")
 
 
-class SettingsContainer(object):
+class SettingsContainer:
     """
         Singleton containing the settings for the whole app
     """
 
-    _instance = None
+    _instance: ClassVar[Self | None] = None
 
-    def __new__(cls, *args, **kwargs):
+    def __new__(cls, *args: object, **kwargs: object) -> Self:
 
         if not cls._instance:
-            cls._instance = super(SettingsContainer, cls).__new__(cls, *args, **kwargs)
+            cls._instance = super().__new__(cls, *args, **kwargs)
             cls._instance.update_with_module(default_settings)
         return cls._instance
 
-    def update_with_dict(self, mapping):
+    def update_with_dict(self, mapping: Mapping[str, Any]) -> Self:
         """
             Update settings with values from the given mapping object.
             (Taking only variable with uppercased name)
@@ -55,7 +58,7 @@ class SettingsContainer(object):
                 setattr(self, name, value)
         return self
 
-    def update_with_module(self, module):
+    def update_with_module(self, module: ModuleType) -> Self:
         """
             Update settings with values from the given module.
             Uses update_with_dict() behind the scenes.
@@ -63,7 +66,7 @@ class SettingsContainer(object):
         return self.update_with_dict(module.__dict__)
 
     @classmethod
-    def from_module(cls, module):
+    def from_module(cls, module: ModuleType) -> Self:
         """
             Create an instance of SettingsContainer with values based
             on the one in the passed module.
@@ -72,7 +75,7 @@ class SettingsContainer(object):
         params.update_with_module(module)
         return params
 
-    def update_with_file(self, filepath):
+    def update_with_file(self, filepath: str | os.PathLike[str]) -> Self:
         """
             Update settings with values from the given module file.
             Uses update_with_dict() behind the scenes.
@@ -84,7 +87,10 @@ class SettingsContainer(object):
 settings = SettingsContainer()
 
 
-def ensure_app_context(data_dir=None, config_dir=None):
+def ensure_app_context(
+    data_dir: str | os.PathLike[str] | None = None,
+    config_dir: str | os.PathLike[str] | None = None,
+) -> None:
     """ Ensure all the variable things we generate are available.
 
         This will make sure we have:
@@ -121,9 +127,9 @@ def ensure_app_context(data_dir=None, config_dir=None):
     settings.SESSIONS_DIR = settings.DATA_DIR / "sessions"
     settings.SESSIONS_DIR.mkdir(exist_ok=True)
 
-    CUSTOM_VIEWS_DIR = settings.CONFIG_DIR / "custom_views"
-    CUSTOM_VIEWS_DIR.mkdir(exist_ok=True)
-    settings.CUSTOM_VIEWS_DIR = CUSTOM_VIEWS_DIR
+    custom_views_dir = settings.CONFIG_DIR / "custom_views"
+    custom_views_dir.mkdir(exist_ok=True)
+    settings.CUSTOM_VIEWS_DIR = custom_views_dir
 
     secret_key_file = settings.CONFIG_DIR / "secret_key"
     if not secret_key_file.is_file():
@@ -148,7 +154,7 @@ def ensure_app_context(data_dir=None, config_dir=None):
     settings.update_with_file(settings_file)
 
 
-def hash_password(password):
+def hash_password(password: str) -> bytes:
     return hashlib.scrypt(
         password.encode("utf8"),
         salt=settings.SECRET_KEY.encode("ascii"),
@@ -159,7 +165,7 @@ def hash_password(password):
     )
 
 
-def check_password(password):
+def check_password(password: str) -> bool:
     try:
         return hmac.compare_digest(
             settings.ADMIN_PASSWORD_FILE.read_bytes(), hash_password(password)
@@ -168,7 +174,7 @@ def check_password(password):
         return False
 
 
-def get_csrf_token(session):
+def get_csrf_token(session: MutableMapping[str, Any]) -> str:
     """Return the session CSRF token, creating and persisting it if needed."""
     token = session.get("csrf_token")
     if not token:
@@ -177,10 +183,10 @@ def get_csrf_token(session):
         save = getattr(session, "save", None)
         if callable(save):
             save()
-    return token
+    return str(token)
 
 
-def check_csrf(session, token):
+def check_csrf(session: Mapping[str, Any] | None, token: object) -> bool:
     """Constant-time check that ``token`` matches the token bound to ``session``."""
     if not session or not token:
         return False
