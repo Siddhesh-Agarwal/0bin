@@ -27,5 +27,5 @@
 +-------------------------+--------------------------------+
 
 
-.. _Signaler un bug: https://github.com/sametmax/0bin/issues
-.. _Report a bug: https://github.com/sametmax/0bin/issues
+.. _Signaler un bug: https://github.com/Siddhesh-Agarwal/0bin/issues
+.. _Report a bug: https://github.com/Siddhesh-Agarwal/0bin/issues

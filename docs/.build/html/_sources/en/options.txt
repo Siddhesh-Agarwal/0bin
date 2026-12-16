@@ -209,7 +209,7 @@ Default::
 
   MENU = (
       ('Home', '/'),
-      ('Download 0bin', 'https://github.com/sametmax/0bin'),
+      ('Download 0bin', 'https://github.com/Siddhesh-Agarwal/0bin'),
       ('Contact', 'mailto:your@email.com') # email
   )
 
