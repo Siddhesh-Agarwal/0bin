@@ -9,10 +9,10 @@ PORT = "3255"
 # Names/links to insert in the footer.
 #
 MENU = (
-    ("Github", "https://github.com/Siddhesh-Agarwal/0bin"),
+    ("GitHub", "https://github.com/Siddhesh-Agarwal/0bin"),
     # Any link with "mailto:" will be escaped to limit spam, but displayed
     # correctly to the user using JS.
-    ("Contact", "mailto:your@email.com"),
+    ("Contact", "mailto:siddhesh.agarwal@gmail.com"),
 )
 
 # Size limit of the paste content in bytes. Be careful, allowing a size too big can

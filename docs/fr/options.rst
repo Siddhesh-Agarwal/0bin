@@ -212,9 +212,8 @@ Toute addresse email sera automatiquement protégée contre le spam.
 Défaut::
 
   MENU = (
-      ('Home', '/'),
-      ('Download 0bin', 'https://github.com/Siddhesh-Agarwal/0bin'),
-      ('Contact', 'mailto:your@email.com') # email
+      ('GitHub', 'https://github.com/Siddhesh-Agarwal/0bin'),
+      ('Contact', 'mailto:siddhesh.agarwal@gmail.com') # email
   )
 
 Equivalent en ligne de commande : Aucun

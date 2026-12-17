@@ -15,7 +15,10 @@ Vue.options.delimiters = ['{%', '%}'];
 
 // Force focus for textarea (firefox hack)
 setTimeout(function () {
-  document.getElementById('content').focus();
+  var content = document.getElementById('content');
+  if (content) {
+    content.focus();
+  }
 }, 100)
 
 var app = new Vue({
@@ -23,7 +26,6 @@ var app = new Vue({
   el: '#app',
   data: {
     previousPastes: [],
-    displayBottomToolBar: false,
     openPreviousPastesMenu: false,
     readerMode: false,
     isUploading: false,
@@ -134,7 +136,10 @@ var app = new Vue({
     handleCancelClone: function () {
       document.querySelector('.submit-form').style.display = "none";
       document.querySelector('.paste-form').style.display = "inherit";
-      document.querySelector('h1').style.display = "inherit";
+      var title = document.querySelector('h1');
+      if (title) {
+        title.style.display = "inherit";
+      }
     },
 
     handleUpload: function (files) {
@@ -153,10 +158,6 @@ var app = new Vue({
       e.target.innerHTML = 'Applying coloration';
       prettyPrint();
       e.target.parentNode.remove()
-    },
-
-    handleSendByEmail: function (e) {
-      window.location = 'mailto:friend@example.com?body=' + window.location.toString();
     },
 
     handleDeletePaste: function () {
@@ -285,7 +286,7 @@ var app = new Vue({
         });
 
         // set up progress bar
-        var bar = zerobin.progressBar('form.well .progress');
+        var bar = zerobin.progressBar('form.compose .progress');
         app.isLoading = true;
         bar.set('Converting paste to bits...', '25%');
 
@@ -733,13 +734,15 @@ window.zerobin = {
   /** Return a progress bar object */
   progressBar: function (selector) {
     var container = document.querySelector(selector);
+    var elem = container ? container.querySelector('.progress-bar') : null;
     var bar = {
       container: container,
-      elem: container.childNodes[0]
+      elem: elem
     };
     bar.set = function (text, rate) {
-      bar.elem.innerHTML = text;
-      bar.elem.style.width = rate;
+      if (elem) {
+        elem.style.width = rate;
+      }
     };
     return bar;
   },
@@ -864,7 +867,7 @@ if (content && key) {
     node.disabled = true;
   });
 
-  var bar = zerobin.progressBar('.well form .progress');
+  var bar = zerobin.progressBar('form.paste-form .progress');
   app.isLoading = true;
   bar.set('Decrypting paste...', '25%');
 
@@ -979,15 +982,6 @@ if (content && key) {
 
 window.onload = function () {
 
-  /* Display bottom paste option buttons when needed */
-  ["keyup", "change"].forEach(function (event) {
-    var content = document.getElementById("content");
-    content.addEventListener(event, function () {
-      var height = parseFloat(getComputedStyle(content, null).height.replace("px", ""))
-      app.displayBottomToolBar = height > 400;
-    })
-  })
-
   /* Remove expired pasted from history **/
   if (app.support.history && app.currentPaste.type === 'not_found') {
 
@@ -1024,10 +1018,12 @@ if (app.support.fileUpload) {
 
   // Implements drag & drop upload
   var content = document.getElementById('content');
-  content.addEventListener('drop', zerobin.handleDrop);
-  content.addEventListener('paste', zerobin.handlePaste);
-  content.addEventListener('dragover', zerobin.handleDragOver);
-  content.addEventListener('dragleave', zerobin.handleDragLeave);
+  if (content) {
+    content.addEventListener('drop', zerobin.handleDrop);
+    content.addEventListener('paste', zerobin.handlePaste);
+    content.addEventListener('dragover', zerobin.handleDragOver);
+    content.addEventListener('dragleave', zerobin.handleDragLeave);
+  }
 
 }
 

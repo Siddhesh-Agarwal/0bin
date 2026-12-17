@@ -199,7 +199,7 @@ Configuration file equivalent: --user and --group
 MENU
 ------
 
-A list of 'name' + 'link' pairs used to buld the menu at the top of each page.
+A list of 'name' + 'link' pairs used to build the menu at the bottom of each page.
 
 You can use a relative or absolute link, and even an email address.
 
@@ -208,9 +208,8 @@ Any email address will be automatically protected against spam.
 Default::
 
   MENU = (
-      ('Home', '/'),
-      ('Download 0bin', 'https://github.com/Siddhesh-Agarwal/0bin'),
-      ('Contact', 'mailto:your@email.com') # email
+      ('GitHub', 'https://github.com/Siddhesh-Agarwal/0bin'),
+      ('Contact', 'mailto:siddhesh.agarwal@gmail.com') # email
   )
 
 

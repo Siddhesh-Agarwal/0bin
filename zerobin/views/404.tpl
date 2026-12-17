@@ -1,61 +1,37 @@
 [% extends "base.tpl" %]
 [% block content %]
-<p class="alert alert-warning alert-dismissible" :dummy="currentPaste.type = 'not_found'">
-  <a class="close" data-dismiss="alert" href="#" @click.prevent="$event.target.parentNode.remove()">×</a>
-  <strong class="title">404 Error!</strong>
-  <span class="message">
-    Either this paste has expired or this page never existed.
-  </span>
-</p>
+<div class="notice notice-warning" :dummy="currentPaste.type = 'not_found'">
+  <button type="button" class="notice-close" aria-label="Dismiss"
+    @click.prevent="$event.target.parentNode.remove()">×</button>
+  <strong class="notice-title">404 Error</strong>
+  <span class="notice-body">Either this paste has expired or this page never existed.</span>
+</div>
 
-<form class="well" method="post" action="/paste/create" @submit.prevent="encryptAndSendPaste()">
-  <div class="d-flex justify-content-between">
-
-    <div>
-      <div class="file-upload" v-if="support.fileUpload">
-        <input type="button" class="btn btn-primary" :value="isUploading ? 'Uploading...': 'Upload file'"
-          :disabled="isUploading">
-        <input type="file" class="hide-upload" id="file-upload" @change="handleUpload($event.target.files)">
-      </div>
-    </div>
-
-    <div class="form-group select-date paste-option">
-      <div class="input-group">
-        <select id="expiration" name="expiration" class="custom-select" v-model="newPaste.expiration">
-          <option value="burn_after_reading">Burn after reading</option>
-          <option selected value="1_day">Expire in 1 day</option>
-          <option value="1_month">Expire in 1 month</option>
-          <option value="never">Never expire</option>
-        </select>
-        <div class="input-group-append">
-          <button type="submit" class="btn btn-primary">Submit</button>
-        </div>
-      </div>
-    </div>
-
+<form class="compose" method="post" action="/paste/create" @submit.prevent="encryptAndSendPaste()">
+  <div class="progress" v-show="isLoading">
+    <div class="progress-bar" role="progressbar" aria-label="Saving paste"></div>
   </div>
 
-  <div  class="pre-wrapper">
-    <div class="progress" v-show="isLoading">
-      <div class="progress-bar progress-bar-striped" role="progressbar"></div>
-    </div>
-    <textarea rows="10" style="width:100%;" class="form-control" id="content" name="content" autofocus
-      @keydown.ctrl.enter="encryptAndSendPaste()"></textarea>
-  </div>
+  <textarea rows="10" class="textarea" id="content" name="content" autofocus
+    aria-label="Paste content" @keydown.ctrl.enter="encryptAndSendPaste()"></textarea>
 
-  <div class="form-group select-date paste-option down" v-if="displayBottomToolBar">
-    <div class="input-group">
-      <select id="expiration" name="expiration" class="custom-select" v-model="newPaste.expiration">
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <label class="button upload-file" v-if="support.fileUpload" :class="{ disabled: isUploading }">
+        {% isUploading ? 'Uploading...' : 'Upload file' %}
+        <input type="file" class="visually-hidden" id="file-upload" @change="handleUpload($event.target.files)">
+      </label>
+    </div>
+
+    <div class="toolbar-group">
+      <select id="expiration" name="expiration" class="select" aria-label="Expiration" v-model="newPaste.expiration">
         <option value="burn_after_reading">Burn after reading</option>
         <option selected value="1_day">Expire in 1 day</option>
         <option value="1_month">Expire in 1 month</option>
         <option value="never">Never expire</option>
       </select>
-      <div class="input-group-append">
-        <button type="submit" class="btn btn-primary">Submit</button>
-      </div>
+      <button type="submit" class="button primary">Paste</button>
     </div>
   </div>
-
 </form>
 [% endblock %]

@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <title>0bin - encrypted pastebin</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="0bin is a client-side-encrypted alternative pastebin. You can store code/text/images online for a set period of time and share with the world. Featuring burn after reading, history, clipboard.">
 
   <link rel="icon" href="/static/img/favicon.ico" />
@@ -13,93 +13,61 @@
   [% if not settings.DEBUG %]
   <link href="/static/css/style.min.css?{{ VERSION }}" rel="stylesheet" />
   [% else %]
-  <link href="/static/css/prettify.css" rel="stylesheet" />
-  <link href="/static/css/desert.css" rel="stylesheet" />
-  <link href="/static/css/bootswatch.4.5.css" rel="stylesheet">
-  <link href="/static/css/style.css?{{ VERSION }}" rel="stylesheet">
+  <link href="/static/css/style.css?{{ VERSION }}" rel="stylesheet" />
   [% endif %]
-
 </head>
 
 <body>
 
-  <div id="app" :class="{ 'reader-mode-bg': readerMode}">
+  <div id="app" :class="{ 'reader-mode': readerMode }">
 
-    <div :class="{'topnav': true, 'reader-mode': readerMode}" @mouseleave="openPreviousPastesMenu =false">
+    <header class="site-header" @mouseleave="openPreviousPastesMenu = false">
       <a class="brand" href="/"><span>ø</span>bin</a>
-      <span class="tagline">"A client side encrypted PasteBin"<br><span>All pastes are AES256 encrypted, we cannot know
-          what you paste...</span>
-      </span>
 
-      <nav>
+      <nav class="site-nav">
         <ul>
-          <li class="reader-tools min" v-if="readerMode">
-            <a href="#" @click.prevent="decreaseFontSize()">
-              <svg height="30" width="30">
-                <text x="10" y="20" fill="#eee">A</text>
-              </svg>
-            </a>
+          <li v-if="readerMode">
+            <button type="button" class="link-button" title="Decrease font size" @click.prevent="decreaseFontSize()">A-</button>
           </li>
-          <li class="reader-tools max" v-if="readerMode">
-            <a href="#" @click.prevent="increaseFontSize()">
-              <svg height="30" width="30">
-                <text x="10" y="20" fill="#eee">A</text>
-              </svg>
-            </a>
+          <li v-if="readerMode">
+            <button type="button" class="link-button" title="Increase font size" @click.prevent="increaseFontSize()">A+</button>
           </li>
-          <li>
-            <a class="reader-book" href="#" v-if="currentPaste.type === 'text'" @click.prevent="toggleReaderMode()">
-              <svg width="1em" height="1em" viewBox="0 0 16 16" class="bi bi-book" fill="currentColor"
-                xmlns="http://www.w3.org/2000/svg">
-                <path fill-rule="evenodd"
-                  d="M3.214 1.072C4.813.752 6.916.71 8.354 2.146A.5.5 0 0 1 8.5 2.5v11a.5.5 0 0 1-.854.354c-.843-.844-2.115-1.059-3.47-.92-1.344.14-2.66.617-3.452 1.013A.5.5 0 0 1 0 13.5v-11a.5.5 0 0 1 .276-.447L.5 2.5l-.224-.447.002-.001.004-.002.013-.006a5.017 5.017 0 0 1 .22-.103 12.958 12.958 0 0 1 2.7-.869zM1 2.82v9.908c.846-.343 1.944-.672 3.074-.788 1.143-.118 2.387-.023 3.426.56V2.718c-1.063-.929-2.631-.956-4.09-.664A11.958 11.958 0 0 0 1 2.82z" />
-                <path fill-rule="evenodd"
-                  d="M12.786 1.072C11.188.752 9.084.71 7.646 2.146A.5.5 0 0 0 7.5 2.5v11a.5.5 0 0 0 .854.354c.843-.844 2.115-1.059 3.47-.92 1.344.14 2.66.617 3.452 1.013A.5.5 0 0 0 16 13.5v-11a.5.5 0 0 0-.276-.447L15.5 2.5l.224-.447-.002-.001-.004-.002-.013-.006-.047-.023a12.582 12.582 0 0 0-.799-.34 12.96 12.96 0 0 0-2.073-.609zM15 2.82v9.908c-.846-.343-1.944-.672-3.074-.788-1.143-.118-2.387-.023-3.426.56V2.718c1.063-.929 2.631-.956 4.09-.664A11.956 11.956 0 0 1 15 2.82z" />
-              </svg>
-            </a>
+          <li v-if="currentPaste.type === 'text'">
+            <button type="button" class="link-button reader-toggle" @click.prevent="toggleReaderMode()">{% readerMode ? 'Code view' : 'Reader' %}</button>
           </li>
-          <li class="submenu"><a href="#" @click.prevent="openPreviousPastesMenu = !openPreviousPastesMenu">Previous
-              pastes <span class="caret"></span></a>
-
+          <li class="submenu" v-if="previousPastes.length">
+            <button type="button" class="link-button" @click.prevent="openPreviousPastesMenu = !openPreviousPastesMenu">Previous pastes</button>
             <ul class="previous-pastes" id="topmenu" v-if="openPreviousPastesMenu">
-              <li class="item" v-if="previousPastes.length === 0">
-                <a href="#">No paste yet</a>
-              </li>
-              <li :class="{item: true, active: paste.isCurrent}" v-for="paste in previousPastes">
+              <li v-for="paste in previousPastes" :class="{ active: paste.isCurrent }">
                 <a :href="paste.link" @click="forceLoad(paste.link)">{% paste.displayDate %}</a>
               </li>
             </ul>
           </li>
         </ul>
       </nav>
+    </header>
 
-    </div>
-
-    <noscript class="container noscript">
-      <p>This pastebin uses client-side encryption. Therefore, it needs JavaScript enabled.</p>
-      <p>It seems like your browser doesn't have JavaScript enable.</p>
-      <p>Please enable JavaScript for this website or use a JavaScript-capable web browser.</p>
+    <noscript class="noscript">
+      <p>This pastebin uses client-side encryption, so JavaScript must be enabled.</p>
     </noscript>
 
-    <div class="container-md" id="wrap-content">
-
+    <div class="container">
       [% if paste is defined and paste.title %]
-      <h1 :class="{ 'reader-mode-title': readerMode}">{{ paste.title }}</h1>
+      <h1>{{ paste.title }}</h1>
       [% endif %]
 
+      <div :class="['notice', 'notice-' + msg.type]" v-for="msg in messages">
+        <button type="button" class="notice-close" aria-label="Dismiss"
+          @click.prevent="$event.target.parentNode.remove()">×</button>
+        <strong class="notice-title" v-if="msg.title" v-html="msg.title"></strong>
+        <span class="notice-body" v-html="msg.content"></span>
+        <a v-if="msg.action.message" href="#" @click.once.prevent="msg.action.callback($event)">{% msg.action.message %}</a>
+      </div>
 
-      <p :class="'alert alert-' + msg.type" v-for="msg in messages">
-        <a class="close" data-dismiss="alert" href="#" @click.prevent="$event.target.parentNode.remove()">×</a>
-        <strong class="title" v-if="msg.title" v-html="msg.title"></strong>
-        <span class="message" v-html="msg.content"></span>
-        <a v-if="msg.action.message" href="#"
-          @click.once.prevent="msg.action.callback($event)">{% msg.action.message %}</a>
-      </p>
-
-      <div id='main'>[% block content %][% endblock %]</div>
+      <main id="main">[% block content %][% endblock %]</main>
     </div>
 
-    <footer class="footer">
+    <footer class="site-footer">
       <ul>
         [% for entry in settings.MENU %]
         <li>
@@ -115,7 +83,7 @@
       </ul>
 
       [% if settings.DISPLAY_COUNTER %]
-      <strong>{{ pastes_count }}</strong> pastes øbinned
+      <span class="paste-count"><strong>{{ pastes_count }}</strong> pastes øbinned</span>
       [% endif %]
     </footer>
 
@@ -133,13 +101,6 @@
   <script type="text/javascript">
     zerobin.max_size = {{ settings.MAX_SIZE }};
   </script>
-
-  <p id="alert-template" class="alert-primary">
-    <a class="close" data-dismiss="alert" href="#">×</a>
-    <strong class="title"></strong>
-    <span class="message"></span>
-  </p>
-
 
 </body>
 

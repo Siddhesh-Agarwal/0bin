@@ -210,7 +210,7 @@ Default::
   MENU = (
       ('Home', '/'),
       ('Download 0bin', 'https://github.com/Siddhesh-Agarwal/0bin'),
-      ('Contact', 'mailto:your@email.com') # email
+      ('Contact', 'mailto:siddhesh.agarwal@gmail.com') # email
   )
 
 

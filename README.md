@@ -36,7 +36,7 @@ it does not appear in server logs.
 - expiration: burn after reading, 1 day, 1 month, or never;
 - paste cloning;
 - file upload for large pastes;
-- copy-to-clipboard and email link;
+- copy-to-clipboard;
 - per-browser previous-paste history;
 - reader mode;
 - file-based storage, no database required.

@@ -45,10 +45,10 @@ GROUP = None
 # Any link with "mailto:" will be escaped to prevent spam
 
 MENU = (
-    ("Github", "https://github.com/Siddhesh-Agarwal/0bin"),
+    ("GitHub", "https://github.com/Siddhesh-Agarwal/0bin"),
     # Any link with "mailto:" will be escaped to limit spam, but displayed
     # correctly to the user using JS.
-    ("Contact", "mailto:your@email.com"),
+    ("Contact", "mailto:siddhesh.agarwal@gmail.com"),
 )
 
 # limit size of pasted text in bytes. Be careful allowing too much size can slow down user's

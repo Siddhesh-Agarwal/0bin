@@ -104,7 +104,7 @@ def ensure_app_context(
     """
 
     app_dirs_name = "0bin"
-    app_dirs_author = "tygs"
+    app_dirs_author = "Siddhesh-Agarwal"
 
     data_dir = data_dir or os.environ.get("ZEROBIN_DATA_DIR")
     config_dir = config_dir or os.environ.get("ZEROBIN_CONFIG_DIR")
