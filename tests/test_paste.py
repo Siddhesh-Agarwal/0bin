@@ -1,4 +1,5 @@
 import datetime as dt
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,41 @@ def test_save_and_load_round_trip() -> None:
     assert loaded.title == "hello"
     assert loaded.btc_tip_address == "bc1qxyz"
     assert loaded.expiration == paste.expiration
+
+
+def test_owner_key_round_trips_through_save_and_load() -> None:
+    paste = _make_paste(expiration="1_day")
+    paste.save()
+
+    loaded = Paste.load(paste.uuid)
+
+    assert loaded.owner_key == paste.owner_key
+
+
+def test_legacy_paste_without_stored_owner_key_keeps_derived_key() -> None:
+    paste = _make_paste(expiration="1_day")
+    path = Path(Paste.get_path(paste.uuid))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{paste.expiration}\n{paste.content}\n{{}}\n")
+
+    loaded = Paste.load(paste.uuid)
+
+    expected = hashlib.sha256(
+        (settings.SECRET_KEY + paste.uuid).encode("ascii")
+    ).hexdigest()
+    assert loaded.owner_key == expected
+
+
+def test_save_refuses_to_overwrite_existing_paste() -> None:
+    paste = _make_paste()
+    path = Path(Paste.get_path(paste.uuid))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("existing\n")
+
+    with pytest.raises(FileExistsError):
+        paste.save()
+
+    assert path.read_text() == "existing\n"
 
 
 def test_title_and_address_are_stripped_of_html() -> None:

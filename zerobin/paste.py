@@ -1,8 +1,8 @@
-import base64
 import hashlib
 import json
 import os
 import re
+import secrets
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar, Self
@@ -13,6 +13,8 @@ from filelock import FileLock
 from zerobin.utils import settings
 
 PASTE_ID_RE = re.compile(r"[A-Za-z0-9+_-]{4,64}")
+PASTE_ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+_-"
+MAX_GENERATED_PASTE_ID_LENGTH = 27
 
 SECONDS_PER_MINUTE = 60
 SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE
@@ -41,6 +43,7 @@ class Paste:
         expiration: str | datetime | None = None,
         title: str = "",
         btc_tip_address: str = "",
+        owner_key: str | None = None,
     ) -> None:
 
         self.content: str = content or ""
@@ -48,16 +51,26 @@ class Paste:
         self.title: str = nh3.clean(title, tags=set())[:60]
         self.btc_tip_address: str = nh3.clean(btc_tip_address, tags=set())[:50]
 
-        if not uuid:
-            # generate the uuid from the decoded content by hashing it
-            # and turning it into base64, with some characters strippped
-            uuid_bytes = hashlib.sha1(self.content.encode("utf8"))
-            uuid = base64.b64encode(uuid_bytes.digest()).decode()
-            uuid = uuid.rstrip("=\n").replace("/", "-")
-
-            if uuid_length:
-                uuid = uuid[:uuid_length]
+        generated_uuid = not uuid
+        if generated_uuid:
+            # Use an unguessable server-generated id so uploading the same
+            # ciphertext cannot target an existing paste.
+            length = min(
+                uuid_length or MAX_GENERATED_PASTE_ID_LENGTH,
+                MAX_GENERATED_PASTE_ID_LENGTH,
+            )
+            uuid = "".join(secrets.choice(PASTE_ID_ALPHABET) for _ in range(length))
+        assert uuid is not None
         self.uuid: str = uuid
+
+        if owner_key is None:
+            if generated_uuid:
+                owner_key = secrets.token_hex(32)
+            else:
+                # Legacy pastes did not store an owner key; keep deriving the
+                # old value so their existing owners can still delete them.
+                owner_key = self._legacy_owner_key(uuid)
+        self._owner_key = owner_key
 
     def get_expiration(
         self, expiration: str | datetime | None
@@ -103,13 +116,17 @@ class Paste:
         """
         return self.get_path(self.uuid)
 
+    @staticmethod
+    def _legacy_owner_key(uuid: str) -> str:
+        payload = (settings.SECRET_KEY + uuid).encode("ascii")
+        return hashlib.sha256(payload).hexdigest()
+
     @property
     def owner_key(self) -> str:
         """
             Return a key that gives you admin rights on this paste
         """
-        payload = (settings.SECRET_KEY + self.uuid).encode("ascii")
-        return hashlib.sha256(payload).hexdigest()
+        return self._owner_key
 
     @staticmethod
     def parse_expiration(value: str) -> datetime:
@@ -151,12 +168,18 @@ class Paste:
         except OSError:
             raise ValueError(f"Can not open paste from file {path}")
 
+        stored_owner_key = metadata.get("owner_key")
         return Paste(
             uuid=uuid,
             expiration=expiration,
             content=content,
             title=" ".join(metadata.get("title", "").split()),
             btc_tip_address=" ".join(metadata.get("btc_tip_address", "").split()),
+            owner_key=(
+                stored_owner_key
+                if isinstance(stored_owner_key, str) and stored_owner_key
+                else None
+            ),
         )
 
     @classmethod
@@ -223,15 +246,16 @@ class Paste:
         else:
             expiration = str(self.expiration)
 
-        # write the paste
-        with open(self.path, "w") as f:
+        # write the paste without ever overwriting an existing file
+        metadata: dict[str, str] = {"owner_key": self._owner_key}
+        if self.title:
+            metadata["title"] = self.title
+        if self.btc_tip_address:
+            metadata["btc_tip_address"] = self.btc_tip_address
+        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
             f.write(expiration + "\n")
             f.write(self.content + "\n")
-            metadata = {}
-            if self.title:
-                metadata["title"] = self.title
-            if self.btc_tip_address:
-                metadata["btc_tip_address"] = self.btc_tip_address
             f.write(json.dumps(metadata) + "\n")
 
         return self

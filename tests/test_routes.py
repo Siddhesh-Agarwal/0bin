@@ -67,6 +67,56 @@ def test_create_read_delete_round_trip() -> None:
     assert app.get(f"/paste/{data['paste']}").status_code == HTTPStatus.NOT_FOUND
 
 
+def test_reuploading_same_ciphertext_cannot_take_over_existing_paste() -> None:
+    app = _app()
+    payload = '{"iv": "same", "ct": "ciphertext"}'
+    original = _create(
+        app,
+        content=payload,
+        expiration="1_day",
+        title="original",
+        btcTipAddress="bc1qoriginal",
+    )
+
+    attacker = _create(
+        app,
+        content=payload,
+        expiration="never",
+        title="attacker",
+        btcTipAddress="bc1qattacker",
+    )
+
+    assert attacker["paste"] != original["paste"]
+    assert attacker["owner_key"] != original["owner_key"]
+    wrong_key = app.request(
+        "DELETE",
+        f"/paste/{original['paste']}",
+        data={"owner_key": attacker["owner_key"]},
+    )
+    assert wrong_key.status_code == HTTPStatus.FORBIDDEN
+    page = app.get(f"/paste/{original['paste']}").text
+    assert "original" in page
+    assert "bc1qoriginal" in page
+    assert "attacker" not in page
+
+
+def test_create_paste_retries_if_generated_id_collides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _app()
+    choices = iter(["A"] * 8 + ["A"] * 8 + ["B"] * 8)
+    monkeypatch.setattr(
+        "zerobin.paste.secrets.choice",
+        lambda _alphabet: next(choices),
+    )
+
+    first = _create(app)
+    second = _create(app)
+
+    assert first["paste"] == "AAAAAAAA"
+    assert second["paste"] == "BBBBBBBB"
+
+
 def test_create_rejects_unencrypted_payload() -> None:
     app = _app()
 
@@ -107,6 +157,94 @@ def test_admin_login_requires_csrf_token() -> None:
     app = _app()
 
     assert app.post(ADMIN_LOGIN_URL, data={"password": "pw"}).status_code == HTTPStatus.FORBIDDEN
+
+
+def test_admin_login_is_rate_limited_after_repeated_failures() -> None:
+    settings.ADMIN_PASSWORD_FILE.write_bytes(hash_password("pw"))
+    app = _app()
+    token = _csrf(app.get(ADMIN_LOGIN_URL).text)
+
+    for _ in range(5):
+        wrong = app.post(
+            ADMIN_LOGIN_URL,
+            data={"password": "bad", "csrf_token": token},
+        )
+        assert wrong.status_code == HTTPStatus.OK
+
+    limited = app.post(
+        ADMIN_LOGIN_URL,
+        data={"password": "pw", "csrf_token": token},
+    )
+
+    assert limited.status_code == HTTPStatus.TOO_MANY_REQUESTS
+    assert "Retry-After" in limited.headers
+
+
+def test_successful_admin_login_clears_failed_attempts() -> None:
+    settings.ADMIN_PASSWORD_FILE.write_bytes(hash_password("pw"))
+    app = _app()
+    token = _csrf(app.get(ADMIN_LOGIN_URL).text)
+
+    for _ in range(3):
+        assert (
+            app.post(
+                ADMIN_LOGIN_URL,
+                data={"password": "bad", "csrf_token": token},
+            ).status_code
+            == HTTPStatus.OK
+        )
+    assert (
+        app.post(
+            ADMIN_LOGIN_URL,
+            data={"password": "pw", "csrf_token": token},
+        ).status_code
+        in (302, 303)
+    )
+
+    for _ in range(3):
+        assert (
+            app.post(
+                ADMIN_LOGIN_URL,
+                data={"password": "bad", "csrf_token": token},
+            ).status_code
+            == HTTPStatus.OK
+        )
+    assert (
+        app.post(
+            ADMIN_LOGIN_URL,
+            data={"password": "pw", "csrf_token": token},
+        ).status_code
+        in (302, 303)
+    )
+
+
+def test_admin_login_lockout_expires_after_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    current_time = 1000.0
+    monkeypatch.setattr("zerobin.routes.monotonic", lambda: current_time)
+    settings.ADMIN_PASSWORD_FILE.write_bytes(hash_password("pw"))
+    app = _app()
+    token = _csrf(app.get(ADMIN_LOGIN_URL).text)
+
+    for _ in range(5):
+        app.post(ADMIN_LOGIN_URL, data={"password": "bad", "csrf_token": token})
+    assert (
+        app.post(
+            ADMIN_LOGIN_URL,
+            data={"password": "pw", "csrf_token": token},
+        ).status_code
+        == HTTPStatus.TOO_MANY_REQUESTS
+    )
+
+    current_time += 15 * 60 + 1
+    assert (
+        app.post(
+            ADMIN_LOGIN_URL,
+            data={"password": "pw", "csrf_token": token},
+        ).status_code
+        in (302, 303)
+    )
 
 
 def test_admin_login_logout_flow() -> None:

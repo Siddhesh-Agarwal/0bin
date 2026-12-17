@@ -5,6 +5,7 @@
 import os
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from time import monotonic
 from typing import Any
 from urllib.parse import urlparse
 
@@ -42,6 +43,9 @@ GLOBAL_CONTEXT: dict[str, Any] = {
 
 ADMIN_LOGIN_URL: str = settings.ADMIN_URL + "login/"
 MIN_PASTE_ID_LENGTH = 4
+LOGIN_MAX_FAILURES = 5
+LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
+LOGIN_MAX_TRACKED_CLIENTS = 1024
 
 
 class PasteCreateData(BaseModel):
@@ -106,6 +110,27 @@ def _build_app() -> FastAPI:  # noqa: PLR0915
     ADMIN_LOGIN_URL = admin_url + "login/"
     admin_login_url = ADMIN_LOGIN_URL
     templates = _build_templates()
+    login_failures: dict[str, list[float]] = {}
+
+    def recent_login_failures(client_ip: str, now: float) -> list[float]:
+        cutoff = now - LOGIN_FAILURE_WINDOW_SECONDS
+        recent = [
+            stamp for stamp in login_failures.get(client_ip, []) if stamp > cutoff
+        ]
+        if recent:
+            login_failures[client_ip] = recent
+        else:
+            login_failures.pop(client_ip, None)
+        return recent
+
+    def record_login_failure(client_ip: str, now: float) -> None:
+        if (
+            client_ip not in login_failures
+            and len(login_failures) >= LOGIN_MAX_TRACKED_CLIENTS
+        ):
+            oldest = min(login_failures, key=lambda key: login_failures[key][-1])
+            login_failures.pop(oldest, None)
+        login_failures.setdefault(client_ip, []).append(now)
 
     app = FastAPI(title="0bin", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -173,9 +198,24 @@ def _build_app() -> FastAPI:  # noqa: PLR0915
             if not check_csrf(session, form.get("csrf_token")):
                 return Response("Invalid CSRF token", status_code=403)
 
+            client_ip = request.client.host if request.client else "unknown"
+            now = monotonic()
+            failures = recent_login_failures(client_ip, now)
+            if len(failures) >= LOGIN_MAX_FAILURES:
+                retry_after = max(
+                    1,
+                    int(LOGIN_FAILURE_WINDOW_SECONDS - (now - failures[0])),
+                )
+                return Response(
+                    "Too many login attempts. Try again later.",
+                    status_code=429,
+                    headers={"Retry-After": str(retry_after)},
+                )
+
             password = form.get("password")
             if password:
                 if not isinstance(password, str) or not check_password(password):
+                    record_login_failure(client_ip, now)
                     return render(
                         "login.tpl",
                         status="error",
@@ -183,6 +223,7 @@ def _build_app() -> FastAPI:  # noqa: PLR0915
                         csrf_token=get_csrf_token(session),
                     )
 
+                login_failures.pop(client_ip, None)
                 session["is_authenticated"] = True
                 return RedirectResponse(admin_url, status_code=303)
 
@@ -226,14 +267,21 @@ def _build_app() -> FastAPI:  # noqa: PLR0915
         except ValidationError:
             return PasteError(message="Wrong data payload.")
 
-        paste = Paste(
-            expiration=data.expiration,
-            content=data.content,
-            uuid_length=settings.PASTE_ID_LENGTH,
-            title=data.title,
-            btc_tip_address=data.btc_tip_address,
-        )
-        paste.save()
+        for _ in range(5):
+            paste = Paste(
+                expiration=data.expiration,
+                content=data.content,
+                uuid_length=settings.PASTE_ID_LENGTH,
+                title=data.title,
+                btc_tip_address=data.btc_tip_address,
+            )
+            try:
+                paste.save()
+                break
+            except FileExistsError:
+                continue
+        else:
+            return PasteError(message="Could not create paste. Please try again.")
 
         # If refresh time elapsed pick up, update the counter
         if settings.DISPLAY_COUNTER:
