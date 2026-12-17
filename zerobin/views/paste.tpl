@@ -52,13 +52,16 @@
 
     <div id="readable-paste-content" v-if="readerMode">{% currentPaste.content %}</div>
 
+    [% if paste.btc_tip_address %]
     <details class="options tip">
       <summary>Tip</summary>
       <div class="tip-row">
+        <a class="btc-tip-address" href="bitcoin:{{ paste.btc_tip_address }}">{{ paste.btc_tip_address }}</a>
         <button v-if="support.clipboard" type="button" class="button"
           @click.prevent="copyBTCAdressToClipboard()">{% btcCopied ? 'Copied' : 'Copy' %}</button>
       </div>
     </details>
+    [% endif %]
   </form>
 </div>
 

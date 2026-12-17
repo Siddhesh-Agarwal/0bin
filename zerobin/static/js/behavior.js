@@ -1002,7 +1002,7 @@ window.onload = function () {
 
   var btcTipAddress = document.querySelector('.btc-tip-address');
   if (btcTipAddress) {
-    app.currentPaste.btcTipAddress = btcTipAddress.innerText;
+    app.currentPaste.btcTipAddress = btcTipAddress.textContent.trim();
   }
 
 }
